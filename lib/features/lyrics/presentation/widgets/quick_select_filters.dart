@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
+import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
@@ -18,25 +19,27 @@ class QuickSelectFilters extends ConsumerWidget {
 
     bool isLevelSelected(String level) {
       final selected = ref.watch(selectionManagerProvider);
+      final target = normalizeJlptLevel(level) ?? level.trim().toUpperCase();
 
       // JLPT Check
       final vocabIndices = <int>[];
       for (var i = 0; i < data.vocabs.length; i++) {
-        if (data.vocabs[i].jlptV.trim().toUpperCase() == level.toUpperCase()) {
+        final v = data.vocabs[i];
+        if (effectiveVocabJlpt(v.jlptV, v.jlptK) == target) {
           vocabIndices.add(i);
         }
       }
 
       final grammarIndices = <int>[];
       for (var i = 0; i < data.grammar.length; i++) {
-        if (data.grammar[i].level.trim().toUpperCase() == level.toUpperCase()) {
+        if (normalizeJlptLevel(data.grammar[i].level) == target) {
           grammarIndices.add(i);
         }
       }
 
       final kanjiIndices = <int>[];
       for (var i = 0; i < data.kanji.length; i++) {
-        if (data.kanji[i].level.trim().toUpperCase() == level.toUpperCase()) {
+        if (normalizeJlptLevel(data.kanji[i].level) == target) {
           kanjiIndices.add(i);
         }
       }
@@ -84,8 +87,8 @@ class QuickSelectFilters extends ConsumerWidget {
       String Function(dynamic) getLevel,
     ) {
       for (final item in items) {
-        final lvl = getLevel(item).trim().toUpperCase();
-        if (targetLevels.contains(lvl)) {
+        final lvl = normalizeJlptLevel(getLevel(item));
+        if (lvl != null && targetLevels.contains(lvl)) {
           presentLevels.add(lvl);
         } else {
           hasOther = true;
@@ -95,7 +98,10 @@ class QuickSelectFilters extends ConsumerWidget {
 
     checkLevels(
       data.vocabs,
-      (d) => (d as Vocab).jlptV,
+      (d) {
+        final v = d as Vocab;
+        return effectiveVocabJlpt(v.jlptV, v.jlptK) ?? '';
+      },
     );
     checkLevels(
       data.grammar,
@@ -142,22 +148,23 @@ class QuickSelectFilters extends ConsumerWidget {
 
                 final nonLevelVocab = <int>[];
                 for (var i = 0; i < data.vocabs.length; i++) {
-                  final lvl = data.vocabs[i].jlptV.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final v = data.vocabs[i];
+                  final lvl = effectiveVocabJlpt(v.jlptV, v.jlptK);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     nonLevelVocab.add(i);
                   }
                 }
                 final nonLevelGrammar = <int>[];
                 for (var i = 0; i < data.grammar.length; i++) {
-                  final lvl = data.grammar[i].level.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final lvl = normalizeJlptLevel(data.grammar[i].level);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     nonLevelGrammar.add(i);
                   }
                 }
                 final nonLevelKanji = <int>[];
                 for (var i = 0; i < data.kanji.length; i++) {
-                  final lvl = data.kanji[i].level.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final lvl = normalizeJlptLevel(data.kanji[i].level);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     nonLevelKanji.add(i);
                   }
                 }
@@ -183,8 +190,9 @@ class QuickSelectFilters extends ConsumerWidget {
               onChanged: (val) {
                 final targetIndices = <int>[];
                 for (var i = 0; i < data.vocabs.length; i++) {
-                  final lvl = data.vocabs[i].jlptV.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final v = data.vocabs[i];
+                  final lvl = effectiveVocabJlpt(v.jlptV, v.jlptK);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     targetIndices.add(i);
                   }
                 }
@@ -195,8 +203,8 @@ class QuickSelectFilters extends ConsumerWidget {
                 }
 
                 for (var i = 0; i < data.grammar.length; i++) {
-                  final lvl = data.grammar[i].level.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final lvl = normalizeJlptLevel(data.grammar[i].level);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     ref
                         .read(selectionManagerProvider.notifier)
                         .toggle(SelectionType.grammar, i, force: val);
@@ -204,8 +212,8 @@ class QuickSelectFilters extends ConsumerWidget {
                 }
 
                 for (var i = 0; i < data.kanji.length; i++) {
-                  final lvl = data.kanji[i].level.trim().toUpperCase();
-                  if (!targetLevels.contains(lvl)) {
+                  final lvl = normalizeJlptLevel(data.kanji[i].level);
+                  if (lvl == null || !targetLevels.contains(lvl)) {
                     ref
                         .read(selectionManagerProvider.notifier)
                         .toggle(SelectionType.kanji, i, force: val);

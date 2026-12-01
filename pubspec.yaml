@@ -47,7 +47,7 @@ dev_dependencies:
   flutter_native_splash: ^2.4.7
   flutter_test:
     sdk: flutter
-  freezed: ^3.2.3
+  freezed: ^4.0.3
   hive_ce_generator: ^1.10.0
   json_serializable: ^6.11.2
   mocktail: ^1.0.3

@@ -4,6 +4,7 @@ import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/export_dialogs.dart';
+import 'package:lyrics_anki_app/features/renshuu/presentation/widgets/renshuu_export_dialog.dart';
 import 'package:lyrics_anki_app/features/srs/data/repositories/hive_srs_repository.dart';
 import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
@@ -68,18 +69,17 @@ void showExportOptionsSheet({
 
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
               Container(
                 width: 40,
                 height: 4,
@@ -220,6 +220,43 @@ void showExportOptionsSheet({
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
+                    color: AppColors.peach.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.sync_rounded,
+                    color: AppColors.peach,
+                  ),
+                ),
+                title: const Text('Export to Renshuu'),
+                subtitle: const Text(
+                  'Send selected Vocab, Kanji & Grammar to Renshuu',
+                  style: TextStyle(
+                    color: AppColors.textTertiary,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  showRenshuuExportFlow(
+                    context: context,
+                    ref: ref,
+                    analysis: analysis,
+                    selectedVocabs: selectedVocabs,
+                    selectedKanji: selectedKanji,
+                    selectedGrammar: selectedGrammar,
+                  );
+                },
+              ),
+              const Divider(indent: 72, endIndent: 16, height: 1),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
                     color: AppColors.sakura.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -259,6 +296,5 @@ void showExportOptionsSheet({
           ),
         ),
       ),
-    ),
   );
 }

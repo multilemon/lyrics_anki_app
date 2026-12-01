@@ -69,20 +69,22 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    if (!kDebugMode) {
-      try {
-        await FirebaseAppCheck.instance.activate(
-          providerWeb: ReCaptchaEnterpriseProvider(
-            '6LfrmCItAAAAAD1ru_O_WdWo5afm6GYCaZ0DPo84',
-          ),
-          providerAndroid: const AndroidDebugProvider(),
-          providerApple: const AppleDebugProvider(),
-        );
-      } on Object catch (e) {
-        // Ignore 'already-initialized' error on hot restart
-        if (!e.toString().contains('already-initialized')) {
-          rethrow;
-        }
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerWeb: ReCaptchaEnterpriseProvider(
+          '6LfrmCItAAAAAD1ru_O_WdWo5afm6GYCaZ0DPo84',
+        ),
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      );
+    } on Object catch (e) {
+      // Ignore 'already-initialized' error on hot restart
+      if (!e.toString().contains('already-initialized')) {
+        rethrow;
       }
     }
   } on Object catch (e, st) {

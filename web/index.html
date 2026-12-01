@@ -140,6 +140,14 @@
         </div>
       </div>
     </div>
+    <script src="app_check_debug.js"></script>
+    <script>
+      // Fallback to auto-generated debug token if local app_check_debug.js is absent.
+      // Production builds use web/index_prod.html via scripts/build_web.sh.
+      if (!self.FIREBASE_APPCHECK_DEBUG_TOKEN) {
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      }
+    </script>
     <script>
       {{flutter_bootstrap_js}}
     </script>

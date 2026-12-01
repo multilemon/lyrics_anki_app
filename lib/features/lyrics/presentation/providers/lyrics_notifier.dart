@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:lyrics_anki_app/core/services/logger_service.dart';
+import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/lyrics_repository.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -141,7 +142,7 @@ class LyricsNotifier extends _$LyricsNotifier {
 
     state = AsyncValue.data(
       AnalysisResult(
-        vocabs: item.vocabs,
+        vocabs: item.vocabs.map(LyricsRepository.repairVocabIfNeeded).toList(),
         grammar: item.grammar,
         kanji: item.kanji,
         song: item.songTitle,
@@ -226,24 +227,27 @@ class SelectionManager extends _$SelectionManager {
     String level, {
     required bool select,
   }) {
+    final target = normalizeJlptLevel(level) ?? level.trim().toUpperCase();
+
     // Japanese Levels (JLPT)
     final vocabIndices = <int>{};
     for (var i = 0; i < analysis.vocabs.length; i++) {
-      if (analysis.vocabs[i].jlptV.toUpperCase() == level.toUpperCase()) {
+      final vocab = analysis.vocabs[i];
+      if (effectiveVocabJlpt(vocab.jlptV, vocab.jlptK) == target) {
         vocabIndices.add(i);
       }
     }
 
     final grammarIndices = <int>{};
     for (var i = 0; i < analysis.grammar.length; i++) {
-      if (analysis.grammar[i].level.toUpperCase() == level.toUpperCase()) {
+      if (normalizeJlptLevel(analysis.grammar[i].level) == target) {
         grammarIndices.add(i);
       }
     }
 
     final kanjiIndices = <int>{};
     for (var i = 0; i < analysis.kanji.length; i++) {
-      if (analysis.kanji[i].level.toUpperCase() == level.toUpperCase()) {
+      if (normalizeJlptLevel(analysis.kanji[i].level) == target) {
         kanjiIndices.add(i);
       }
     }

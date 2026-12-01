@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'srs_card.dart';
@@ -9,14 +9,14 @@ part of 'srs_card.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
 /// @nodoc
 mixin _$SrsCard {
 
-@HiveField(0) String get word;@HiveField(1) String get reading;@HiveField(2) String get meaning;@HiveField(9) DateTime get nextReview;@HiveField(10) DateTime get lastReviewed;@HiveField(3) String? get songTitle;@HiveField(4) String? get artist;@HiveField(5) String? get context;@HiveField(6) double get easeFactor;@HiveField(7) int get interval;// in days
-@HiveField(8) int get repetitions;@HiveField(11) bool get isSuspended;@HiveField(12) String? get jlptV;
+@HiveField(0) String get word;@HiveField(1) String get reading;@HiveField(2) String get meaning;@HiveField(9) DateTime get nextReview;@HiveField(10) DateTime get lastReviewed;@HiveField(3) String? get songTitle;@HiveField(4) String? get artist;@HiveField(5) String? get context;@HiveField(6) double get easeFactor;@HiveField(7) int get interval;@HiveField(8) int get repetitions;@HiveField(11) bool get isSuspended;@HiveField(12) String? get jlptV;
 /// Create a copy of SrsCard
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,21 @@ $SrsCardCopyWith<SrsCard> get copyWith => _$SrsCardCopyWithImpl<SrsCard>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SrsCard&&(identical(other.word, word) || other.word == word)&&(identical(other.reading, reading) || other.reading == reading)&&(identical(other.meaning, meaning) || other.meaning == meaning)&&(identical(other.nextReview, nextReview) || other.nextReview == nextReview)&&(identical(other.lastReviewed, lastReviewed) || other.lastReviewed == lastReviewed)&&(identical(other.songTitle, songTitle) || other.songTitle == songTitle)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.context, context) || other.context == context)&&(identical(other.easeFactor, easeFactor) || other.easeFactor == easeFactor)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.repetitions, repetitions) || other.repetitions == repetitions)&&(identical(other.isSuspended, isSuspended) || other.isSuspended == isSuspended)&&(identical(other.jlptV, jlptV) || other.jlptV == jlptV));
+  final _this = this as SrsCard;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SrsCard&&(identical(other.word, _this.word) || other.word == _this.word)&&(identical(other.reading, _this.reading) || other.reading == _this.reading)&&(identical(other.meaning, _this.meaning) || other.meaning == _this.meaning)&&(identical(other.nextReview, _this.nextReview) || other.nextReview == _this.nextReview)&&(identical(other.lastReviewed, _this.lastReviewed) || other.lastReviewed == _this.lastReviewed)&&(identical(other.songTitle, _this.songTitle) || other.songTitle == _this.songTitle)&&(identical(other.artist, _this.artist) || other.artist == _this.artist)&&(identical(other.context, _this.context) || other.context == _this.context)&&(identical(other.easeFactor, _this.easeFactor) || other.easeFactor == _this.easeFactor)&&(identical(other.interval, _this.interval) || other.interval == _this.interval)&&(identical(other.repetitions, _this.repetitions) || other.repetitions == _this.repetitions)&&(identical(other.isSuspended, _this.isSuspended) || other.isSuspended == _this.isSuspended)&&(identical(other.jlptV, _this.jlptV) || other.jlptV == _this.jlptV));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,word,reading,meaning,nextReview,lastReviewed,songTitle,artist,context,easeFactor,interval,repetitions,isSuspended,jlptV);
+int get hashCode {
+  final _this = this as SrsCard;
+  return Object.hash(runtimeType,_this.word,_this.reading,_this.meaning,_this.nextReview,_this.lastReviewed,_this.songTitle,_this.artist,_this.context,_this.easeFactor,_this.interval,_this.repetitions,_this.isSuspended,_this.jlptV);
+}
 
 @override
 String toString() {
-  return 'SrsCard(word: $word, reading: $reading, meaning: $meaning, nextReview: $nextReview, lastReviewed: $lastReviewed, songTitle: $songTitle, artist: $artist, context: $context, easeFactor: $easeFactor, interval: $interval, repetitions: $repetitions, isSuspended: $isSuspended, jlptV: $jlptV)';
+  final _this = this as SrsCard;
+  return 'SrsCard(word: ${_this.word}, reading: ${_this.reading}, meaning: ${_this.meaning}, nextReview: ${_this.nextReview}, lastReviewed: ${_this.lastReviewed}, songTitle: ${_this.songTitle}, artist: ${_this.artist}, context: ${_this.context}, easeFactor: ${_this.easeFactor}, interval: ${_this.interval}, repetitions: ${_this.repetitions}, isSuspended: ${_this.isSuspended}, jlptV: ${_this.jlptV})';
 }
 
 
@@ -67,7 +72,7 @@ class _$SrsCardCopyWithImpl<$Res>
 /// Create a copy of SrsCard
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? word = null,Object? reading = null,Object? meaning = null,Object? nextReview = null,Object? lastReviewed = null,Object? songTitle = freezed,Object? artist = freezed,Object? context = freezed,Object? easeFactor = null,Object? interval = null,Object? repetitions = null,Object? isSuspended = null,Object? jlptV = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(SrsCard(
 word: null == word ? _self.word : word // ignore: cast_nullable_to_non_nullable
 as String,reading: null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
 as String,meaning: null == meaning ? _self.meaning : meaning // ignore: cast_nullable_to_non_nullable
@@ -235,7 +240,6 @@ class _SrsCard extends SrsCard {
 @override@HiveField(5) final  String? context;
 @override@JsonKey()@HiveField(6) final  double easeFactor;
 @override@JsonKey()@HiveField(7) final  int interval;
-// in days
 @override@JsonKey()@HiveField(8) final  int repetitions;
 @override@JsonKey()@HiveField(11) final  bool isSuspended;
 @override@HiveField(12) final  String? jlptV;
@@ -253,16 +257,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SrsCard&&(identical(other.word, word) || other.word == word)&&(identical(other.reading, reading) || other.reading == reading)&&(identical(other.meaning, meaning) || other.meaning == meaning)&&(identical(other.nextReview, nextReview) || other.nextReview == nextReview)&&(identical(other.lastReviewed, lastReviewed) || other.lastReviewed == lastReviewed)&&(identical(other.songTitle, songTitle) || other.songTitle == songTitle)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.context, context) || other.context == context)&&(identical(other.easeFactor, easeFactor) || other.easeFactor == easeFactor)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.repetitions, repetitions) || other.repetitions == repetitions)&&(identical(other.isSuspended, isSuspended) || other.isSuspended == isSuspended)&&(identical(other.jlptV, jlptV) || other.jlptV == jlptV));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SrsCard&&(identical(other.word, word) || other.word == word)&&(identical(other.reading, reading) || other.reading == reading)&&(identical(other.meaning, meaning) || other.meaning == meaning)&&(identical(other.nextReview, nextReview) || other.nextReview == nextReview)&&(identical(other.lastReviewed, lastReviewed) || other.lastReviewed == lastReviewed)&&(identical(other.songTitle, songTitle) || other.songTitle == songTitle)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.context, context) || other.context == context)&&(identical(other.easeFactor, easeFactor) || other.easeFactor == easeFactor)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.repetitions, repetitions) || other.repetitions == repetitions)&&(identical(other.isSuspended, isSuspended) || other.isSuspended == isSuspended)&&(identical(other.jlptV, jlptV) || other.jlptV == jlptV));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,word,reading,meaning,nextReview,lastReviewed,songTitle,artist,context,easeFactor,interval,repetitions,isSuspended,jlptV);
+int get hashCode {
+    return Object.hash(runtimeType,word,reading,meaning,nextReview,lastReviewed,songTitle,artist,context,easeFactor,interval,repetitions,isSuspended,jlptV);
+}
 
 @override
 String toString() {
-  return 'SrsCard(word: $word, reading: $reading, meaning: $meaning, nextReview: $nextReview, lastReviewed: $lastReviewed, songTitle: $songTitle, artist: $artist, context: $context, easeFactor: $easeFactor, interval: $interval, repetitions: $repetitions, isSuspended: $isSuspended, jlptV: $jlptV)';
+    return 'SrsCard(word: $word, reading: $reading, meaning: $meaning, nextReview: $nextReview, lastReviewed: $lastReviewed, songTitle: $songTitle, artist: $artist, context: $context, easeFactor: $easeFactor, interval: $interval, repetitions: $repetitions, isSuspended: $isSuspended, jlptV: $jlptV)';
 }
 
 

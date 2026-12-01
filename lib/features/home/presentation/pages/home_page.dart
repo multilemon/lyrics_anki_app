@@ -18,6 +18,8 @@ import 'package:lyrics_anki_app/features/lyrics/data/lyrics_repository.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/paste_lyrics_provider.dart';
+import 'package:lyrics_anki_app/features/renshuu/presentation/providers/renshuu_settings_notifier.dart';
+import 'package:lyrics_anki_app/features/renshuu/presentation/widgets/renshuu_connect_dialog.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/providers/jlpt_level_notifier.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/providers/tts_autoplay_notifier.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/providers/version_provider.dart';
@@ -249,14 +251,16 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   void _showSettingsSheet(BuildContext context) {
+    final parentContext = context;
     showModalBottomSheet<void>(
-      context: context,
+      context: parentContext,
+      isScrollControlled: true,
       backgroundColor: AppColors.surfaceLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -269,6 +273,31 @@ class _HomePageState extends ConsumerState<HomePage>
                 ),
               ),
               const SizedBox(height: 24),
+              Consumer(
+                builder: (sheetContext, ref, child) {
+                  final renshuu = ref.watch(renshuuSettingsProvider);
+                  return ListTile(
+                    leading: Icon(
+                      Icons.link_rounded,
+                      color: renshuu.isConnected
+                          ? AppColors.success
+                          : AppColors.sakura,
+                    ),
+                    title: const Text('Connect Renshuu'),
+                    subtitle: Text(
+                      renshuu.isConnected
+                          ? 'Connected as ${renshuu.profileName ?? 'Renshuu User'}'
+                          : 'Set your Renshuu API key to export vocab, kanji & grammar',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showRenshuuConnectDialog(parentContext);
+                    },
+                  );
+                },
+              ),
+              const Divider(indent: 16, endIndent: 16),
               ListTile(
                 leading: const Icon(Icons.qr_code, color: AppColors.sakura),
                 title: const Text('Share App'),

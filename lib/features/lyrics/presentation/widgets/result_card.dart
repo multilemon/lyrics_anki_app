@@ -136,6 +136,7 @@ class ResultCardState extends State<ResultCard>
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         value: isSelected,
                         activeColor: themeColor,
+                        checkColor: AppColors.background,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(4),
                         ),

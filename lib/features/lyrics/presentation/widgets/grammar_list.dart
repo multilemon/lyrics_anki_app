@@ -128,7 +128,7 @@ class GrammarItem extends ConsumerWidget {
             .read(selectionManagerProvider.notifier)
             .toggle(SelectionType.grammar, index);
       },
-      themeColor: AppColors.matcha, // Use matcha for Grammar
+      themeColor: AppColors.sakura,
     );
   }
 }

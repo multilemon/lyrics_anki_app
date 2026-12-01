@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'song_metadata.dart';
@@ -9,6 +9,7 @@ part of 'song_metadata.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $SongMetadataCopyWith<SongMetadata> get copyWith => _$SongMetadataCopyWithImpl<S
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongMetadata&&(identical(other.title, title) || other.title == title)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.youtubeId, youtubeId) || other.youtubeId == youtubeId));
+  final _this = this as SongMetadata;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongMetadata&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.artist, _this.artist) || other.artist == _this.artist)&&(identical(other.youtubeId, _this.youtubeId) || other.youtubeId == _this.youtubeId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,title,artist,youtubeId);
+int get hashCode {
+  final _this = this as SongMetadata;
+  return Object.hash(runtimeType,_this.title,_this.artist,_this.youtubeId);
+}
 
 @override
 String toString() {
-  return 'SongMetadata(title: $title, artist: $artist, youtubeId: $youtubeId)';
+  final _this = this as SongMetadata;
+  return 'SongMetadata(title: ${_this.title}, artist: ${_this.artist}, youtubeId: ${_this.youtubeId})';
 }
 
 
@@ -66,7 +72,7 @@ class _$SongMetadataCopyWithImpl<$Res>
 /// Create a copy of SongMetadata
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? artist = null,Object? youtubeId = null,}) {
-  return _then(_self.copyWith(
+  return _then(SongMetadata(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,artist: null == artist ? _self.artist : artist // ignore: cast_nullable_to_non_nullable
 as String,youtubeId: null == youtubeId ? _self.youtubeId : youtubeId // ignore: cast_nullable_to_non_nullable
@@ -231,16 +237,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SongMetadata&&(identical(other.title, title) || other.title == title)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.youtubeId, youtubeId) || other.youtubeId == youtubeId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SongMetadata&&(identical(other.title, title) || other.title == title)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.youtubeId, youtubeId) || other.youtubeId == youtubeId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,title,artist,youtubeId);
+int get hashCode {
+    return Object.hash(runtimeType,title,artist,youtubeId);
+}
 
 @override
 String toString() {
-  return 'SongMetadata(title: $title, artist: $artist, youtubeId: $youtubeId)';
+    return 'SongMetadata(title: $title, artist: $artist, youtubeId: $youtubeId)';
 }
 
 

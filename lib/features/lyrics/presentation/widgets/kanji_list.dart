@@ -123,7 +123,7 @@ class KanjiItem extends ConsumerWidget {
             .read(selectionManagerProvider.notifier)
             .toggle(SelectionType.kanji, index);
       },
-      themeColor: const Color(0xFF8D6E63), // Brown for Kanji
+      themeColor: AppColors.sakura,
     );
   }
 }

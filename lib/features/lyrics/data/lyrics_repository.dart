@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
+import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/services/song_metadata_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:retry/retry.dart';
@@ -59,7 +61,7 @@ class LyricsRepository {
 
       if (cachedItem != null) {
         yield AnalysisResult(
-          vocabs: cachedItem.vocabs,
+          vocabs: cachedItem.vocabs.map(repairVocabIfNeeded).toList(),
           grammar: cachedItem.grammar,
           kanji: cachedItem.kanji,
           song: cachedItem.songTitle,
@@ -76,7 +78,9 @@ class LyricsRepository {
 
     final systemInstruction = _buildSystemInstruction(language);
 
-    final model = FirebaseAI.googleAI().generativeModel(
+    final model = FirebaseAI.googleAI(
+      appCheck: FirebaseAppCheck.instance,
+    ).generativeModel(
       model: 'gemini-2.5-flash', // Use faster model for English/Japanese
       generationConfig: GenerationConfig(
         candidateCount: 1,
@@ -393,6 +397,29 @@ class LyricsRepository {
     }
   }
 
+  /// Repairs cached [Vocab] entries where `partOfSpeech` was shifted into
+  /// [Vocab.jlptV] and the actual JLPT level landed in [Vocab.jlptK].
+  static Vocab repairVocabIfNeeded(Vocab v) {
+    final normalizedV = normalizeJlptLevel(v.jlptV);
+    final normalizedK = normalizeJlptLevel(v.jlptK);
+    if (normalizedV == null && normalizedK != null) {
+      final contextIsJlpt = normalizeJlptLevel(v.context) != null;
+      return Vocab(
+        word: v.word,
+        reading: v.reading,
+        meaning: v.meaning,
+        partOfSpeech: v.partOfSpeech.isNotEmpty ? v.partOfSpeech : v.jlptV,
+        jlptV: normalizedK,
+        jlptK: contextIsJlpt
+            ? (normalizeJlptLevel(v.context) ?? v.context)
+            : '',
+        context: contextIsJlpt ? '' : v.context,
+        nuanceNote: v.nuanceNote,
+      );
+    }
+    return v;
+  }
+
   static Vocab _mapToVocab(dynamic data) {
     if (data is List<dynamic>) {
       if (data.isEmpty) {
@@ -407,15 +434,38 @@ class LyricsRepository {
           nuanceNote: '',
         );
       }
+      final col3 = _safeString(data, 3);
+      final col4 = _safeString(data, 4);
+      final col5 = _safeString(data, 5);
+      final col6 = _safeString(data, 6);
+      final col7 = _safeString(data, 7);
+
+      // Handle shifted output where Gemini put partOfSpeech at index 3
+      // (e.g. ["word","reading","meaning","Noun","N1","N2","nuance"]).
+      if (normalizeJlptLevel(col3) == null &&
+          normalizeJlptLevel(col4) != null) {
+        final col5IsJlpt = normalizeJlptLevel(col5) != null;
+        return Vocab(
+          word: _safeString(data, 0),
+          reading: _safeString(data, 1),
+          meaning: _safeString(data, 2),
+          partOfSpeech: col3,
+          jlptV: normalizeJlptLevel(col4) ?? col4,
+          jlptK: col5IsJlpt ? (normalizeJlptLevel(col5) ?? col5) : '',
+          context: col5IsJlpt ? (col7.isNotEmpty ? col6 : '') : col5,
+          nuanceNote: col7.isNotEmpty ? col7 : col6,
+        );
+      }
+
       return Vocab(
         word: _safeString(data, 0),
         reading: _safeString(data, 1),
         partOfSpeech: '',
         meaning: _safeString(data, 2),
-        jlptV: _safeString(data, 3),
-        jlptK: _safeString(data, 4),
-        context: _safeString(data, 5),
-        nuanceNote: _safeString(data, 6),
+        jlptV: normalizeJlptLevel(col3) ?? col3,
+        jlptK: normalizeJlptLevel(col4) ?? col4,
+        context: col5,
+        nuanceNote: col6,
       );
     } else if (data is Map<String, dynamic>) {
       return Vocab(
@@ -648,7 +698,7 @@ Rules:
 
 Schema:
 {"song":{"title":"","artist":"","target_language":""},"vocab":[["word","reading","meaning","jlpt_v","jlpt_k","context","nuance_note"]],"grammar":[["point","level","explanation","usage"]],"kanji":[["char","level","meanings","readings"]],"verses":[["original_jp_verse","translation","nuance_explanation"]]}
-Example vocab entry: ["喉奥","のどおく","deep in the throat","Noun","N1","N2","Poetic compound of 喉+奥"]
+Example vocab entry: ["喉奥","のどおく","deep in the throat","N1","N2","喉奥が震える","Poetic compound of 喉+奥"]
 Example verse entry: ["誰もいない部屋で\n一人きりの夜","In an empty room\na night all alone","Sets a melancholic tone of solitude (孤独). '一人きり' emphasizes 'completely alone' — stronger than plain '一人'."]
 ''';
 }

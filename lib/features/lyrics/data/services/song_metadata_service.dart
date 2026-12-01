@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:http/http.dart' as http;
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/song_metadata.dart';
 import 'package:retry/retry.dart';
@@ -20,7 +21,9 @@ class SongMetadataService {
   }) async {
     // 1. Fetch Video using AI Google Search
     // We treat the "normalization" and "YouTube ID fetch" as a single AI step.
-    final model = FirebaseAI.googleAI().generativeModel(
+    final model = FirebaseAI.googleAI(
+      appCheck: FirebaseAppCheck.instance,
+    ).generativeModel(
       model: 'gemini-2.5-flash',
       tools: [Tool.googleSearch()],
       generationConfig: GenerationConfig(

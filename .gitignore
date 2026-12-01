@@ -90,6 +90,7 @@ coverage/
 packages/**/pubspec.lock
 
 # Web related
+web/app_check_debug.js
 
 # Symbolication related
 app.*.symbols
