@@ -33,7 +33,7 @@ dependencies:
   qr_flutter: ^4.1.0
   retry: ^3.1.2
   riverpod_annotation: ^4.0.0
-  shimmer: ^3.0.0
+  shimmer: ^4.0.0
   sqlite3: ^3.3.1
   talker_flutter: ^5.1.17
   talker_riverpod_logger: ^5.1.17
