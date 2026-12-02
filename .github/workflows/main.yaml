@@ -1,7 +1,7 @@
 name: lyrics_anki_app
 
 concurrency:
-  group: $-$
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:

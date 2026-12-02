@@ -21,15 +21,16 @@ class SongMetadataService {
   }) async {
     // 1. Fetch Video using AI Google Search
     // We treat the "normalization" and "YouTube ID fetch" as a single AI step.
-    final model = FirebaseAI.googleAI(
-      appCheck: FirebaseAppCheck.instance,
-    ).generativeModel(
-      model: 'gemini-2.5-flash',
-      tools: [Tool.googleSearch()],
-      generationConfig: GenerationConfig(
-        temperature: 0,
-      ),
-    );
+    final model =
+        FirebaseAI.googleAI(
+          appCheck: FirebaseAppCheck.instance,
+        ).generativeModel(
+          model: 'gemini-2.5-flash',
+          tools: [Tool.googleSearch()],
+          generationConfig: GenerationConfig(
+            temperature: 0,
+          ),
+        );
 
     final prompt =
         'Identify the exact official song title and artist for '

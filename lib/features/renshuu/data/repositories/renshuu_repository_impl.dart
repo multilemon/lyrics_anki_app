@@ -228,7 +228,8 @@ class RenshuuRepositoryImpl implements RenshuuRepository {
       try {
         if (wordId == null) {
           final searchResp = await _client.searchWords(apiKey, cleanedWord);
-          latestUsage = RenshuuApiClient.parseApiUsage(searchResp) ?? latestUsage;
+          latestUsage =
+              RenshuuApiClient.parseApiUsage(searchResp) ?? latestUsage;
           var words = _extractList(searchResp, 'words');
 
           // Fallback search by reading if kanji search returned nothing
@@ -408,7 +409,8 @@ class RenshuuRepositoryImpl implements RenshuuRepository {
               ? cleanedQuery
               : grammar.point.trim();
           final searchResp = await _client.searchGrammar(apiKey, primaryQuery);
-          latestUsage = RenshuuApiClient.parseApiUsage(searchResp) ?? latestUsage;
+          latestUsage =
+              RenshuuApiClient.parseApiUsage(searchResp) ?? latestUsage;
           var candidates = _extractList(searchResp, 'grammar');
 
           // Fallback to raw point string if cleaned query returned nothing

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
+
 // Add more imports as needed
 
 class ResultCard extends StatefulWidget {

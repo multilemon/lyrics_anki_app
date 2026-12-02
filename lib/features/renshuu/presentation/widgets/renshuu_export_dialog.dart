@@ -208,7 +208,9 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         _createNewVocabSchedule &&
         _vocabScheduleNameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a name for the new vocab schedule.')),
+        const SnackBar(
+          content: Text('Enter a name for the new vocab schedule.'),
+        ),
       );
       return;
     }
@@ -217,7 +219,9 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         _createNewKanjiSchedule &&
         _kanjiScheduleNameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a name for the new kanji schedule.')),
+        const SnackBar(
+          content: Text('Enter a name for the new kanji schedule.'),
+        ),
       );
       return;
     }
@@ -651,13 +655,16 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         ];
 
       case _ExportPhase.configure:
-        final canExportVocab = widget.selectedVocabs.isEmpty ||
+        final canExportVocab =
+            widget.selectedVocabs.isEmpty ||
             _createNewVocabSchedule ||
             _selectedVocabDest != null;
-        final canExportKanji = widget.selectedKanji.isEmpty ||
+        final canExportKanji =
+            widget.selectedKanji.isEmpty ||
             _createNewKanjiSchedule ||
             _selectedKanjiDest != null;
-        final canExportGrammar = widget.selectedGrammar.isEmpty ||
+        final canExportGrammar =
+            widget.selectedGrammar.isEmpty ||
             _createNewGrammarSchedule ||
             _selectedGrammarDest != null;
 

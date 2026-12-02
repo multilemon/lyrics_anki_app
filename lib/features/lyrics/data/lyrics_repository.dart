@@ -78,19 +78,20 @@ class LyricsRepository {
 
     final systemInstruction = _buildSystemInstruction(language);
 
-    final model = FirebaseAI.googleAI(
-      appCheck: FirebaseAppCheck.instance,
-    ).generativeModel(
-      model: 'gemini-2.5-flash', // Use faster model for English/Japanese
-      generationConfig: GenerationConfig(
-        candidateCount: 1,
-        temperature: 0,
-        topP: 0.95,
-        topK: 1,
-        responseMimeType: 'application/json',
-      ),
-      systemInstruction: Content.system(systemInstruction),
-    );
+    final model =
+        FirebaseAI.googleAI(
+          appCheck: FirebaseAppCheck.instance,
+        ).generativeModel(
+          model: 'gemini-2.5-flash', // Use faster model for English/Japanese
+          generationConfig: GenerationConfig(
+            candidateCount: 1,
+            temperature: 0,
+            topP: 0.95,
+            topK: 1,
+            responseMimeType: 'application/json',
+          ),
+          systemInstruction: Content.system(systemInstruction),
+        );
 
     // Priority: Fetch Official Metadata & Video ID from iTunes/YouTube
     String? refinedYoutubeId;

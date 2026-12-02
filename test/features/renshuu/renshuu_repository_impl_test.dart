@@ -139,127 +139,130 @@ void main() {
       expect(vocabDestinations[1].name, 'J-Pop Words');
     });
 
-    test('syncVocabs matches reading, skips already present, and tracks unmatched',
-        () async {
-      final addedWordIds = <String>[];
-      final mockHttp = MockClient((request) async {
-        if (request.url.path == '/v1/word/search') {
-          final q = request.url.queryParameters['value'];
-          if (q == '橋') {
-            return jsonResponse({
-              'words': [
-                {
-                  'id': 10,
-                  'kanji_full': '橋',
-                  'hiragana_full': 'きょう',
-                  'is_common': false,
-                },
-                {
-                  'id': 11,
-                  'kanji_full': '橋',
-                  'hiragana_full': 'はし',
-                  'is_common': true,
-                  'presence': {
-                    'scheds': [
-                      {'sched_id': 500, 'hasWord': 0},
-                    ],
+    test(
+      'syncVocabs matches reading, skips already present, and tracks unmatched',
+      () async {
+        final addedWordIds = <String>[];
+        final mockHttp = MockClient((request) async {
+          if (request.url.path == '/v1/word/search') {
+            final q = request.url.queryParameters['value'];
+            if (q == '橋') {
+              return jsonResponse({
+                'words': [
+                  {
+                    'id': 10,
+                    'kanji_full': '橋',
+                    'hiragana_full': 'きょう',
+                    'is_common': false,
                   },
-                },
-              ],
-              'api_usage': {'calls_today': 10, 'daily_allowance': 500},
-            });
-          }
-          if (q == '桜') {
-            return jsonResponse({
-              'words': [
-                {
-                  'id': 22,
-                  'kanji_full': '桜',
-                  'hiragana_full': 'さくら',
-                  'is_common': true,
-                  'presence': {
-                    'scheds': [
-                      {'sched_id': 500, 'hasWord': 1},
-                    ],
+                  {
+                    'id': 11,
+                    'kanji_full': '橋',
+                    'hiragana_full': 'はし',
+                    'is_common': true,
+                    'presence': {
+                      'scheds': [
+                        {'sched_id': 500, 'hasWord': 0},
+                      ],
+                    },
                   },
-                },
-              ],
-            });
+                ],
+                'api_usage': {'calls_today': 10, 'daily_allowance': 500},
+              });
+            }
+            if (q == '桜') {
+              return jsonResponse({
+                'words': [
+                  {
+                    'id': 22,
+                    'kanji_full': '桜',
+                    'hiragana_full': 'さくら',
+                    'is_common': true,
+                    'presence': {
+                      'scheds': [
+                        {'sched_id': 500, 'hasWord': 1},
+                      ],
+                    },
+                  },
+                ],
+              });
+            }
+            return jsonResponse({'words': <dynamic>[]});
           }
-          return jsonResponse({'words': <dynamic>[]});
-        }
 
-        if (request.method == 'PUT' && request.url.path.startsWith('/v1/word/')) {
-          final id = request.url.path.split('/').last;
-          expect(request.url.queryParameters['sched_id'], '500');
-          addedWordIds.add(id);
-          return http.Response(
-            jsonEncode({
-              'api_usage': {'calls_today': 11, 'daily_allowance': 500},
-            }),
-            200,
-          );
-        }
+          if (request.method == 'PUT' &&
+              request.url.path.startsWith('/v1/word/')) {
+            final id = request.url.path.split('/').last;
+            expect(request.url.queryParameters['sched_id'], '500');
+            addedWordIds.add(id);
+            return http.Response(
+              jsonEncode({
+                'api_usage': {'calls_today': 11, 'daily_allowance': 500},
+              }),
+              200,
+            );
+          }
 
-        return http.Response('{}', 404);
-      });
+          return http.Response('{}', 404);
+        });
 
-      final repo = RenshuuRepositoryImpl(
-        RenshuuApiClient(client: mockHttp),
-        null,
-      );
+        final repo = RenshuuRepositoryImpl(
+          RenshuuApiClient(client: mockHttp),
+          null,
+        );
 
-      const dest = RenshuuDestination(
-        id: '500',
-        name: 'Test Schedule',
-        termType: RenshuuTermType.vocab,
-        kind: RenshuuDestinationKind.schedule,
-      );
+        const dest = RenshuuDestination(
+          id: '500',
+          name: 'Test Schedule',
+          termType: RenshuuTermType.vocab,
+          kind: RenshuuDestinationKind.schedule,
+        );
 
-      final result = await repo.syncVocabs(
-        apiKey: 'key',
-        destination: dest,
-        vocabs: [
-          Vocab(
-            word: '橋',
-            reading: 'はし',
-            meaning: 'bridge',
-            jlptV: 'N5',
-            jlptK: 'N4',
-            context: '',
-            partOfSpeech: 'Noun',
-            nuanceNote: '',
-          ),
-          Vocab(
-            word: '桜',
-            reading: 'サクラ',
-            meaning: 'cherry blossom',
-            jlptV: 'N5',
-            jlptK: 'N3',
-            context: '',
-            partOfSpeech: 'Noun',
-            nuanceNote: '',
-          ),
-          Vocab(
-            word: '存在しない造語',
-            reading: '',
-            meaning: 'none',
-            jlptV: 'N1',
-            jlptK: 'N1',
-            context: '',
-            partOfSpeech: 'Noun',
-            nuanceNote: '',
-          ),
-        ],
-      );
+        final result = await repo.syncVocabs(
+          apiKey: 'key',
+          destination: dest,
+          vocabs: [
+            Vocab(
+              word: '橋',
+              reading: 'はし',
+              meaning: 'bridge',
+              jlptV: 'N5',
+              jlptK: 'N4',
+              context: '',
+              partOfSpeech: 'Noun',
+              nuanceNote: '',
+            ),
+            Vocab(
+              word: '桜',
+              reading: 'サクラ',
+              meaning: 'cherry blossom',
+              jlptV: 'N5',
+              jlptK: 'N3',
+              context: '',
+              partOfSpeech: 'Noun',
+              nuanceNote: '',
+            ),
+            Vocab(
+              word: '存在しない造語',
+              reading: '',
+              meaning: 'none',
+              jlptV: 'N1',
+              jlptK: 'N1',
+              context: '',
+              partOfSpeech: 'Noun',
+              nuanceNote: '',
+            ),
+          ],
+        );
 
-      expect(addedWordIds, ['11']);
-      expect(result.addedCount, 1);
-      expect(result.skippedCount, 1);
-      expect(result.unmatchedItems, ['存在しない造語']);
-      expect(result.failedItems, isEmpty);
-      expect(result.apiUsage?.callsToday, 11);
-    });
+        expect(addedWordIds, ['11']);
+        expect(result.addedCount, 1);
+        expect(result.skippedCount, 1);
+        expect(result.unmatchedItems, ['存在しない造語']);
+        expect(result.failedItems, isEmpty);
+        expect(result.apiUsage?.callsToday, 11);
+      },
+    );
 
     test('syncKanji calls PUT /v1/kanji/{char} directly', () async {
       final putPaths = <String>[];
@@ -301,93 +304,95 @@ void main() {
       expect(result.failedItems, isEmpty);
     });
 
-    test('syncGrammar cleans grammar notation, skips present, and adds match',
-        () async {
-      final addedGrammarIds = <String>[];
-      final mockHttp = MockClient((request) async {
-        if (request.url.path == '/v1/grammar/search') {
-          final q = request.url.queryParameters['value'];
-          if (q == 'てみる') {
-            return jsonResponse({
-              'grammar': [
-                {
-                  'id': 88,
-                  'title_japanese': 'てみる',
-                  'presence': {
-                    'scheds': [
-                      {'sched_id': 900, 'hasWord': 0},
-                    ],
+    test(
+      'syncGrammar cleans grammar notation, skips present, and adds match',
+      () async {
+        final addedGrammarIds = <String>[];
+        final mockHttp = MockClient((request) async {
+          if (request.url.path == '/v1/grammar/search') {
+            final q = request.url.queryParameters['value'];
+            if (q == 'てみる') {
+              return jsonResponse({
+                'grammar': [
+                  {
+                    'id': 88,
+                    'title_japanese': 'てみる',
+                    'presence': {
+                      'scheds': [
+                        {'sched_id': 900, 'hasWord': 0},
+                      ],
+                    },
                   },
-                },
-              ],
+                ],
+              });
+            }
+            if (q == 'ながら') {
+              return jsonResponse({
+                'grammar': [
+                  {
+                    'id': 6,
+                    'title_japanese': 'ながら',
+                    'presence': {
+                      'scheds': [
+                        {'sched_id': 900, 'hasWord': 1},
+                      ],
+                    },
+                  },
+                ],
+              });
+            }
+            return jsonResponse({'grammar': <dynamic>[]});
+          }
+
+          if (request.method == 'PUT' &&
+              request.url.path.startsWith('/v1/grammar/')) {
+            expect(request.url.queryParameters['sched_id'], '900');
+            addedGrammarIds.add(request.url.path.split('/').last);
+            return jsonResponse({
+              'api_usage': {'calls_today': 20, 'daily_allowance': 500},
             });
           }
-          if (q == 'ながら') {
-            return jsonResponse({
-              'grammar': [
-                {
-                  'id': 6,
-                  'title_japanese': 'ながら',
-                  'presence': {
-                    'scheds': [
-                      {'sched_id': 900, 'hasWord': 1},
-                    ],
-                  },
-                },
-              ],
-            });
-          }
-          return jsonResponse({'grammar': <dynamic>[]});
-        }
 
-        if (request.method == 'PUT' &&
-            request.url.path.startsWith('/v1/grammar/')) {
-          expect(request.url.queryParameters['sched_id'], '900');
-          addedGrammarIds.add(request.url.path.split('/').last);
-          return jsonResponse({
-            'api_usage': {'calls_today': 20, 'daily_allowance': 500},
-          });
-        }
+          return http.Response('{}', 404);
+        });
 
-        return http.Response('{}', 404);
-      });
+        final repo = RenshuuRepositoryImpl(
+          RenshuuApiClient(client: mockHttp),
+          null,
+        );
 
-      final repo = RenshuuRepositoryImpl(
-        RenshuuApiClient(client: mockHttp),
-        null,
-      );
+        const dest = RenshuuDestination(
+          id: '900',
+          name: 'Grammar Schedule',
+          termType: RenshuuTermType.grammar,
+          kind: RenshuuDestinationKind.schedule,
+        );
 
-      const dest = RenshuuDestination(
-        id: '900',
-        name: 'Grammar Schedule',
-        termType: RenshuuTermType.grammar,
-        kind: RenshuuDestinationKind.schedule,
-      );
+        final result = await repo.syncGrammar(
+          apiKey: 'key',
+          destination: dest,
+          grammarList: [
+            Grammar(
+              point: 'V.てみる',
+              level: 'N4',
+              explanation: 'try doing',
+              usage: '食べてみる',
+            ),
+            Grammar(
+              point: '〜ながら',
+              level: 'N4',
+              explanation: 'while doing',
+              usage: '歩きながら',
+            ),
+          ],
+        );
 
-      final result = await repo.syncGrammar(
-        apiKey: 'key',
-        destination: dest,
-        grammarList: [
-          Grammar(
-            point: 'V.てみる',
-            level: 'N4',
-            explanation: 'try doing',
-            usage: '食べてみる',
-          ),
-          Grammar(
-            point: '〜ながら',
-            level: 'N4',
-            explanation: 'while doing',
-            usage: '歩きながら',
-          ),
-        ],
-      );
-
-      expect(addedGrammarIds, ['88']);
-      expect(result.addedCount, 1);
-      expect(result.skippedCount, 1);
-      expect(result.unmatchedItems, isEmpty);
-      expect(result.failedItems, isEmpty);
-    });
+        expect(addedGrammarIds, ['88']);
+        expect(result.addedCount, 1);
+        expect(result.skippedCount, 1);
+        expect(result.unmatchedItems, isEmpty);
+        expect(result.failedItems, isEmpty);
+      },
+    );
   });
 }
