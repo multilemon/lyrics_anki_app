@@ -37,10 +37,10 @@ packages:
     dependency: "direct main"
     description:
       name: ankidroid_for_flutter
-      sha256: fd56fd269b5c4f1f6de740530bfccc8fbdeed0daeb622eb814740afe68454734
+      sha256: "178fbed85ab113c6e69225791c4820436409f2fdb4ae19a1296659da124f539d"
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.3"
+    version: "1.0.5"
   ansicolor:
     dependency: transitive
     description:
