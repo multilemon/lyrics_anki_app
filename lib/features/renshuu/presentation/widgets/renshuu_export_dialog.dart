@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
-import 'package:lyrics_anki_app/features/renshuu/data/datasources/renshuu_api_client.dart';
-import 'package:lyrics_anki_app/features/renshuu/data/repositories/renshuu_repository_impl.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_destination.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_profile.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_sync_result.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/exceptions/renshuu_exception.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/repositories/renshuu_repository.dart';
 import 'package:lyrics_anki_app/features/renshuu/presentation/providers/renshuu_settings_notifier.dart';
 import 'package:lyrics_anki_app/features/renshuu/presentation/widgets/renshuu_connect_dialog.dart';
 
@@ -82,28 +83,40 @@ class RenshuuExportDialog extends ConsumerStatefulWidget {
       _RenshuuExportDialogState();
 }
 
+class _TermExportConfig {
+  _TermExportConfig({
+    required this.type,
+    required this.displayName,
+    required this.itemCount,
+    required String defaultScheduleName,
+  }) : enabled = itemCount > 0,
+       scheduleNameController = TextEditingController(
+         text: defaultScheduleName,
+       );
+
+  final RenshuuTermType type;
+  final String displayName;
+  final int itemCount;
+  final TextEditingController scheduleNameController;
+  List<RenshuuDestination> destinations = const [];
+  bool enabled;
+  bool createNew = true;
+  RenshuuDestination? selectedDestination;
+
+  bool get hasItems => itemCount > 0;
+  bool get isSelectedForExport => hasItems && enabled;
+  bool get isValidForExport =>
+      !isSelectedForExport || createNew || selectedDestination != null;
+
+  void dispose() => scheduleNameController.dispose();
+}
+
 class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
   _ExportPhase _phase = _ExportPhase.loadingDestinations;
   String? _errorMessage;
   bool _isAuthError = false;
 
-  // Loaded existing destinations
-  List<RenshuuDestination> _vocabDestinations = const [];
-  List<RenshuuDestination> _kanjiDestinations = const [];
-  List<RenshuuDestination> _grammarDestinations = const [];
-
-  // User selections
-  bool _createNewVocabSchedule = true;
-  RenshuuDestination? _selectedVocabDest;
-  late final TextEditingController _vocabScheduleNameController;
-
-  bool _createNewKanjiSchedule = true;
-  RenshuuDestination? _selectedKanjiDest;
-  late final TextEditingController _kanjiScheduleNameController;
-
-  bool _createNewGrammarSchedule = true;
-  RenshuuDestination? _selectedGrammarDest;
-  late final TextEditingController _grammarScheduleNameController;
+  late final Map<RenshuuTermType, _TermExportConfig> _configs;
 
   // Sync progress & summary
   int _completedItems = 0;
@@ -116,30 +129,57 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
   List<String> _failedItems = const [];
   RenshuuApiUsage? _apiUsage;
 
+  Iterable<_TermExportConfig> get _availableConfigs =>
+      _configs.values.where((c) => c.hasItems);
+
+  Iterable<_TermExportConfig> get _selectedConfigs =>
+      _configs.values.where((c) => c.isSelectedForExport);
+
   @override
   void initState() {
     super.initState();
     final baseName = widget.analysis.artist.trim().isNotEmpty
         ? '${widget.analysis.song} - ${widget.analysis.artist}'
         : widget.analysis.song;
-    _vocabScheduleNameController = TextEditingController(
-      text: '$baseName (Vocab)',
-    );
-    _kanjiScheduleNameController = TextEditingController(
-      text: '$baseName (Kanji)',
-    );
-    _grammarScheduleNameController = TextEditingController(
-      text: '$baseName (Grammar)',
-    );
+
+    _configs = {
+      RenshuuTermType.vocab: _TermExportConfig(
+        type: RenshuuTermType.vocab,
+        displayName: 'Vocabulary',
+        itemCount: widget.selectedVocabs.length,
+        defaultScheduleName: '$baseName (Vocab)',
+      ),
+      RenshuuTermType.kanji: _TermExportConfig(
+        type: RenshuuTermType.kanji,
+        displayName: 'Kanji',
+        itemCount: widget.selectedKanji.length,
+        defaultScheduleName: '$baseName (Kanji)',
+      ),
+      RenshuuTermType.grammar: _TermExportConfig(
+        type: RenshuuTermType.grammar,
+        displayName: 'Grammar',
+        itemCount: widget.selectedGrammar.length,
+        defaultScheduleName: '$baseName (Grammar)',
+      ),
+    };
     _loadDestinations();
   }
 
   @override
   void dispose() {
-    _vocabScheduleNameController.dispose();
-    _kanjiScheduleNameController.dispose();
-    _grammarScheduleNameController.dispose();
+    for (final config in _configs.values) {
+      config.dispose();
+    }
     super.dispose();
+  }
+
+  void _setError(String message, {bool isAuthError = false}) {
+    if (!mounted) return;
+    setState(() {
+      _phase = _ExportPhase.error;
+      _errorMessage = message;
+      _isAuthError = isAuthError;
+    });
   }
 
   Future<void> _loadDestinations() async {
@@ -151,11 +191,7 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
 
     final apiKey = ref.read(renshuuSettingsProvider).apiKey;
     if (apiKey == null || apiKey.isEmpty) {
-      setState(() {
-        _phase = _ExportPhase.error;
-        _errorMessage = 'No Renshuu API key found.';
-        _isAuthError = true;
-      });
+      _setError('No Renshuu API key found.', isAuthError: true);
       return;
     }
 
@@ -163,40 +199,20 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
 
     try {
       final allDestinations = await repo.fetchAllDestinations(apiKey: apiKey);
-
-      _vocabDestinations = allDestinations[RenshuuTermType.vocab] ?? const [];
-      if (_vocabDestinations.isNotEmpty) {
-        _selectedVocabDest = _vocabDestinations.first;
-      }
-
-      _kanjiDestinations = allDestinations[RenshuuTermType.kanji] ?? const [];
-      if (_kanjiDestinations.isNotEmpty) {
-        _selectedKanjiDest = _kanjiDestinations.first;
-      }
-
-      _grammarDestinations =
-          allDestinations[RenshuuTermType.grammar] ?? const [];
-      if (_grammarDestinations.isNotEmpty) {
-        _selectedGrammarDest = _grammarDestinations.first;
+      for (final entry in _configs.entries) {
+        final list = allDestinations[entry.key] ?? const [];
+        entry.value.destinations = list;
+        if (list.isNotEmpty) {
+          entry.value.selectedDestination = list.first;
+        }
       }
 
       if (!mounted) return;
-      setState(() {
-        _phase = _ExportPhase.configure;
-      });
+      setState(() => _phase = _ExportPhase.configure);
     } on RenshuuApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _ExportPhase.error;
-        _errorMessage = e.message;
-        _isAuthError = e.isAuthError;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _ExportPhase.error;
-        _errorMessage = 'Failed to load your Renshuu schedules and lists.';
-      });
+      _setError(e.message, isAuthError: e.isAuthError);
+    } on Object catch (_) {
+      _setError('Failed to load your Renshuu schedules and lists.');
     }
   }
 
@@ -204,43 +220,24 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
     final apiKey = ref.read(renshuuSettingsProvider).apiKey;
     if (apiKey == null || apiKey.isEmpty) return;
 
-    if (widget.selectedVocabs.isNotEmpty &&
-        _createNewVocabSchedule &&
-        _vocabScheduleNameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a name for the new vocab schedule.'),
-        ),
-      );
-      return;
+    final selectedConfigs = _selectedConfigs.toList();
+    if (selectedConfigs.isEmpty) return;
+
+    for (final config in selectedConfigs) {
+      if (config.createNew &&
+          config.scheduleNameController.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Enter a name for the new ${config.type.name} schedule.',
+            ),
+          ),
+        );
+        return;
+      }
     }
 
-    if (widget.selectedKanji.isNotEmpty &&
-        _createNewKanjiSchedule &&
-        _kanjiScheduleNameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a name for the new kanji schedule.'),
-        ),
-      );
-      return;
-    }
-
-    if (widget.selectedGrammar.isNotEmpty &&
-        _createNewGrammarSchedule &&
-        _grammarScheduleNameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a name for the new grammar schedule.'),
-        ),
-      );
-      return;
-    }
-
-    final totalCount =
-        widget.selectedVocabs.length +
-        widget.selectedKanji.length +
-        widget.selectedGrammar.length;
+    final totalCount = selectedConfigs.fold<int>(0, (s, c) => s + c.itemCount);
 
     setState(() {
       _phase = _ExportPhase.syncing;
@@ -263,105 +260,53 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
     var offset = 0;
 
     try {
-      // 1. Sync Vocabs
-      if (widget.selectedVocabs.isNotEmpty) {
-        final vocabDest = _createNewVocabSchedule
+      for (final config in selectedConfigs) {
+        final destination = config.createNew
             ? await repo.createSchedule(
                 apiKey: apiKey,
-                name: _vocabScheduleNameController.text.trim(),
-                termType: RenshuuTermType.vocab,
+                name: config.scheduleNameController.text.trim(),
+                termType: config.type,
               )
-            : _selectedVocabDest!;
+            : config.selectedDestination!;
 
-        final vocabOffset = offset;
-        final vocabResult = await repo.syncVocabs(
-          apiKey: apiKey,
-          destination: vocabDest,
-          vocabs: widget.selectedVocabs,
-          onProgress: (progress) {
-            if (!mounted) return;
-            setState(() {
-              _completedItems = vocabOffset + progress.completed;
-              _currentLabel = progress.currentLabel.isNotEmpty
-                  ? 'Vocab: ${progress.currentLabel}'
-                  : 'Finishing vocab...';
-            });
-          },
-        );
+        final batchOffset = offset;
+        void handleProgress(RenshuuSyncProgress progress) {
+          if (!mounted) return;
+          setState(() {
+            _completedItems = batchOffset + progress.completed;
+            _currentLabel = progress.currentLabel.isNotEmpty
+                ? '${config.displayName}: ${progress.currentLabel}'
+                : 'Finishing ${config.type.name}...';
+          });
+        }
 
-        offset += widget.selectedVocabs.length;
-        added += vocabResult.addedCount;
-        skipped += vocabResult.skippedCount;
-        unmatched.addAll(vocabResult.unmatchedItems);
-        failed.addAll(vocabResult.failedItems);
-        usage = vocabResult.apiUsage ?? usage;
-      }
+        final result = await switch (config.type) {
+          RenshuuTermType.vocab => repo.syncVocabs(
+            apiKey: apiKey,
+            destination: destination,
+            vocabs: widget.selectedVocabs,
+            onProgress: handleProgress,
+          ),
+          RenshuuTermType.kanji => repo.syncKanji(
+            apiKey: apiKey,
+            destination: destination,
+            kanjiList: widget.selectedKanji,
+            onProgress: handleProgress,
+          ),
+          RenshuuTermType.grammar => repo.syncGrammar(
+            apiKey: apiKey,
+            destination: destination,
+            grammarList: widget.selectedGrammar,
+            onProgress: handleProgress,
+          ),
+        };
 
-      // 2. Sync Kanji
-      if (widget.selectedKanji.isNotEmpty) {
-        final kanjiDest = _createNewKanjiSchedule
-            ? await repo.createSchedule(
-                apiKey: apiKey,
-                name: _kanjiScheduleNameController.text.trim(),
-                termType: RenshuuTermType.kanji,
-              )
-            : _selectedKanjiDest!;
-
-        final kanjiOffset = offset;
-        final kanjiResult = await repo.syncKanji(
-          apiKey: apiKey,
-          destination: kanjiDest,
-          kanjiList: widget.selectedKanji,
-          onProgress: (progress) {
-            if (!mounted) return;
-            setState(() {
-              _completedItems = kanjiOffset + progress.completed;
-              _currentLabel = progress.currentLabel.isNotEmpty
-                  ? 'Kanji: ${progress.currentLabel}'
-                  : 'Finishing kanji...';
-            });
-          },
-        );
-
-        offset += widget.selectedKanji.length;
-        added += kanjiResult.addedCount;
-        skipped += kanjiResult.skippedCount;
-        unmatched.addAll(kanjiResult.unmatchedItems);
-        failed.addAll(kanjiResult.failedItems);
-        usage = kanjiResult.apiUsage ?? usage;
-      }
-
-      // 3. Sync Grammar
-      if (widget.selectedGrammar.isNotEmpty) {
-        final grammarDest = _createNewGrammarSchedule
-            ? await repo.createSchedule(
-                apiKey: apiKey,
-                name: _grammarScheduleNameController.text.trim(),
-                termType: RenshuuTermType.grammar,
-              )
-            : _selectedGrammarDest!;
-
-        final grammarOffset = offset;
-        final grammarResult = await repo.syncGrammar(
-          apiKey: apiKey,
-          destination: grammarDest,
-          grammarList: widget.selectedGrammar,
-          onProgress: (progress) {
-            if (!mounted) return;
-            setState(() {
-              _completedItems = grammarOffset + progress.completed;
-              _currentLabel = progress.currentLabel.isNotEmpty
-                  ? 'Grammar: ${progress.currentLabel}'
-                  : 'Finishing grammar...';
-            });
-          },
-        );
-
-        added += grammarResult.addedCount;
-        skipped += grammarResult.skippedCount;
-        unmatched.addAll(grammarResult.unmatchedItems);
-        failed.addAll(grammarResult.failedItems);
-        usage = grammarResult.apiUsage ?? usage;
+        offset += config.itemCount;
+        added += result.addedCount;
+        skipped += result.skippedCount;
+        unmatched.addAll(result.unmatchedItems);
+        failed.addAll(result.failedItems);
+        usage = result.apiUsage ?? usage;
       }
 
       if (!mounted) return;
@@ -375,18 +320,9 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         _phase = _ExportPhase.summary;
       });
     } on RenshuuApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _ExportPhase.error;
-        _errorMessage = e.message;
-        _isAuthError = e.isAuthError;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _ExportPhase.error;
-        _errorMessage = 'Something went wrong while exporting to Renshuu.';
-      });
+      _setError(e.message, isAuthError: e.isAuthError);
+    } on Object catch (_) {
+      _setError('Something went wrong while exporting to Renshuu.');
     }
   }
 
@@ -428,47 +364,23 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         );
 
       case _ExportPhase.configure:
-        final sections = <Widget>[
-          if (widget.selectedVocabs.isNotEmpty)
+        final sections = [
+          for (final config in _availableConfigs)
             _DestinationSection(
-              title: 'Vocabulary (${widget.selectedVocabs.length})',
-              createNew: _createNewVocabSchedule,
-              destinations: _vocabDestinations,
-              selectedDestination: _selectedVocabDest,
-              newScheduleController: _vocabScheduleNameController,
+              title: '${config.displayName} (${config.itemCount})',
+              enabled: config.enabled,
+              createNew: config.createNew,
+              destinations: config.destinations,
+              selectedDestination: config.selectedDestination,
+              newScheduleController: config.scheduleNameController,
+              onEnabledChanged: (enabled) {
+                setState(() => config.enabled = enabled);
+              },
               onModeChanged: (createNew) {
-                setState(() => _createNewVocabSchedule = createNew);
+                setState(() => config.createNew = createNew);
               },
               onDestinationChanged: (dest) {
-                setState(() => _selectedVocabDest = dest);
-              },
-            ),
-          if (widget.selectedKanji.isNotEmpty)
-            _DestinationSection(
-              title: 'Kanji (${widget.selectedKanji.length})',
-              createNew: _createNewKanjiSchedule,
-              destinations: _kanjiDestinations,
-              selectedDestination: _selectedKanjiDest,
-              newScheduleController: _kanjiScheduleNameController,
-              onModeChanged: (createNew) {
-                setState(() => _createNewKanjiSchedule = createNew);
-              },
-              onDestinationChanged: (dest) {
-                setState(() => _selectedKanjiDest = dest);
-              },
-            ),
-          if (widget.selectedGrammar.isNotEmpty)
-            _DestinationSection(
-              title: 'Grammar (${widget.selectedGrammar.length})',
-              createNew: _createNewGrammarSchedule,
-              destinations: _grammarDestinations,
-              selectedDestination: _selectedGrammarDest,
-              newScheduleController: _grammarScheduleNameController,
-              onModeChanged: (createNew) {
-                setState(() => _createNewGrammarSchedule = createNew);
-              },
-              onDestinationChanged: (dest) {
-                setState(() => _selectedGrammarDest = dest);
+                setState(() => config.selectedDestination = dest);
               },
             ),
         ];
@@ -478,11 +390,18 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                'Choose categories to import into Renshuu:',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
               for (var i = 0; i < sections.length; i++) ...[
                 sections[i],
                 if (i < sections.length - 1)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
+                    padding: EdgeInsets.symmetric(vertical: 12),
                     child: Divider(color: AppColors.border, height: 1),
                   ),
               ],
@@ -655,18 +574,9 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
         ];
 
       case _ExportPhase.configure:
-        final canExportVocab =
-            widget.selectedVocabs.isEmpty ||
-            _createNewVocabSchedule ||
-            _selectedVocabDest != null;
-        final canExportKanji =
-            widget.selectedKanji.isEmpty ||
-            _createNewKanjiSchedule ||
-            _selectedKanjiDest != null;
-        final canExportGrammar =
-            widget.selectedGrammar.isEmpty ||
-            _createNewGrammarSchedule ||
-            _selectedGrammarDest != null;
+        final selected = _selectedConfigs;
+        final canExport =
+            selected.isNotEmpty && selected.every((c) => c.isValidForExport);
 
         return [
           TextButton(
@@ -677,9 +587,7 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
             ),
           ),
           ElevatedButton(
-            onPressed: (canExportVocab && canExportKanji && canExportGrammar)
-                ? _startExport
-                : null,
+            onPressed: canExport ? _startExport : null,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.sakura,
               foregroundColor: AppColors.background,
@@ -755,19 +663,23 @@ class _RenshuuExportDialogState extends ConsumerState<RenshuuExportDialog> {
 class _DestinationSection extends StatelessWidget {
   const _DestinationSection({
     required this.title,
+    required this.enabled,
     required this.createNew,
     required this.destinations,
     required this.selectedDestination,
     required this.newScheduleController,
+    required this.onEnabledChanged,
     required this.onModeChanged,
     required this.onDestinationChanged,
   });
 
   final String title;
+  final bool enabled;
   final bool createNew;
   final List<RenshuuDestination> destinations;
   final RenshuuDestination? selectedDestination;
   final TextEditingController newScheduleController;
+  final ValueChanged<bool> onEnabledChanged;
   final ValueChanged<bool> onModeChanged;
   final ValueChanged<RenshuuDestination?> onDestinationChanged;
 
@@ -779,93 +691,117 @@ class _DestinationSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: AppColors.sakura,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: [
-            const ButtonSegment<bool>(
-              value: true,
-              label: Text('New Schedule'),
-            ),
-            ButtonSegment<bool>(
-              value: false,
-              enabled: hasExisting,
-              label: const Text('Existing'),
-            ),
-          ],
-          selected: {createNew},
-          onSelectionChanged: (selection) {
-            onModeChanged(selection.first);
-          },
-          style: ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return AppColors.sakura.withValues(alpha: 0.2);
-              }
-              return AppColors.surfaceLight;
-            }),
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (createNew)
-          TextField(
-            controller: newScheduleController,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Schedule Name',
-              filled: true,
-              fillColor: AppColors.surfaceLight,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.sakura),
-              ),
-            ),
-          )
-        else
-          DropdownButtonFormField<RenshuuDestination>(
-            initialValue: selectedDestination,
-            isExpanded: true,
-            dropdownColor: AppColors.surfaceLight,
-            decoration: InputDecoration(
-              labelText: 'Destination',
-              filled: true,
-              fillColor: AppColors.surfaceLight,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-            ),
-            items: destinations.map((dest) {
-              final tag = dest.kind == RenshuuDestinationKind.schedule
-                  ? 'Schedule'
-                  : 'List';
-              return DropdownMenuItem<RenshuuDestination>(
-                value: dest,
-                child: Text(
-                  '[$tag] ${dest.name}',
-                  overflow: TextOverflow.ellipsis,
+        InkWell(
+          onTap: () => onEnabledChanged(!enabled),
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: enabled,
+                  onChanged: (value) => onEnabledChanged(value ?? false),
+                  activeColor: AppColors.sakura,
+                  checkColor: AppColors.background,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-              );
-            }).toList(),
-            onChanged: onDestinationChanged,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: enabled ? AppColors.sakura : AppColors.textTertiary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ),
+        ),
+        if (enabled) ...[
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            segments: [
+              const ButtonSegment<bool>(
+                value: true,
+                label: Text('New Schedule'),
+              ),
+              ButtonSegment<bool>(
+                value: false,
+                enabled: hasExisting,
+                label: const Text('Existing'),
+              ),
+            ],
+            selected: {createNew},
+            onSelectionChanged: (selection) {
+              onModeChanged(selection.first);
+            },
+            style: ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return AppColors.sakura.withValues(alpha: 0.2);
+                }
+                return AppColors.surfaceLight;
+              }),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (createNew)
+            TextField(
+              controller: newScheduleController,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textPrimary,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Schedule Name',
+                filled: true,
+                fillColor: AppColors.surfaceLight,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.sakura),
+                ),
+              ),
+            )
+          else
+            DropdownButtonFormField<RenshuuDestination>(
+              initialValue: selectedDestination,
+              isExpanded: true,
+              dropdownColor: AppColors.surfaceLight,
+              decoration: InputDecoration(
+                labelText: 'Destination',
+                filled: true,
+                fillColor: AppColors.surfaceLight,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+              ),
+              items: destinations.map((dest) {
+                final tag = dest.kind == RenshuuDestinationKind.schedule
+                    ? 'Schedule'
+                    : 'List';
+                return DropdownMenuItem<RenshuuDestination>(
+                  value: dest,
+                  child: Text(
+                    '[$tag] ${dest.name}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+              onChanged: onDestinationChanged,
+            ),
+        ],
       ],
     );
   }

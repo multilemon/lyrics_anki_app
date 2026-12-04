@@ -1,5 +1,6 @@
-import 'package:lyrics_anki_app/features/srs/data/repositories/hive_srs_repository.dart';
 import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/features/srs/domain/entities/srs_stats.dart';
+import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 import 'package:lyrics_anki_app/features/srs/domain/services/srs_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -7,8 +8,6 @@ part 'srs_review_notifier.g.dart';
 
 @riverpod
 class SrsReviewNotifier extends _$SrsReviewNotifier {
-  final _srsService = SrsService();
-
   @override
   List<SrsCard> build() {
     return ref.read(srsRepositoryProvider).getDueCards();
@@ -19,23 +18,24 @@ class SrsReviewNotifier extends _$SrsReviewNotifier {
   }
 
   Future<void> rateCard(SrsCard card, ReviewQuality quality) async {
-    final updatedCard = _srsService.calculateNextReview(card, quality);
-    await ref.read(srsRepositoryProvider).saveCard(updatedCard);
-
-    // Remove from current session list
-    state = state.where((c) => c.word != card.word).toList();
+    final updatedCard = ref
+        .read(srsSchedulerProvider)
+        .calculateNextReview(card, quality);
+    await _saveAndRemove(updatedCard);
   }
 
   Future<void> suspendCard(SrsCard card) async {
-    final updatedCard = card.copyWith(isSuspended: true);
+    await _saveAndRemove(card.copyWith(isSuspended: true));
+  }
+
+  Future<void> _saveAndRemove(SrsCard updatedCard) async {
     await ref.read(srsRepositoryProvider).saveCard(updatedCard);
-    state = state.where((c) => c.word != card.word).toList();
+    state = state.where((c) => c.word != updatedCard.word).toList();
   }
 }
 
 @riverpod
-Map<String, dynamic> srsStats(Ref ref) {
-  // Listen to the stream and invalidate this provider when the repository changes
+SrsStats srsStats(Ref ref) {
   final sub = ref.read(srsRepositoryProvider).watchCards().listen((_) {
     ref.invalidateSelf();
   });

@@ -1,26 +1,33 @@
 import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/features/srs/domain/entities/srs_stats.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-abstract class SrsRepository {
-  Future<void> init();
+part 'srs_repository.g.dart';
 
-  /// Get all cards that are due for review today
+abstract interface class SrsRepository {
+  /// Get all cards that are due for review today.
   List<SrsCard> getDueCards();
 
-  /// Get all cards in the system
+  /// Get all cards in the system.
   List<SrsCard> getAllCards();
 
-  /// Update or add a card
+  /// Update or add a card.
   Future<void> saveCard(SrsCard card);
 
-  /// Delete a card
+  /// Delete a card.
   Future<void> deleteCard(String word);
 
-  /// Delete all cards
+  /// Delete all cards.
   Future<void> clearAll();
 
-  /// Get stats (total learned, due today, etc)
-  Map<String, dynamic> getStats();
+  /// Get aggregate SRS stats.
+  SrsStats getStats();
 
-  /// Watch for changes in the SRS database
+  /// Watch for changes in the SRS database.
   Stream<List<SrsCard>> watchCards();
+}
+
+@Riverpod(keepAlive: true)
+SrsRepository srsRepository(Ref ref) {
+  throw UnimplementedError('Override srsRepositoryProvider in ProviderScope');
 }

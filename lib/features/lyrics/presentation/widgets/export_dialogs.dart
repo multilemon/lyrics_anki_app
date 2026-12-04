@@ -5,11 +5,12 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
-import 'package:lyrics_anki_app/features/lyrics/data/services/anki_export_service_impl.dart';
+import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
+import 'package:lyrics_anki_app/features/lyrics/domain/services/i_anki_export_service.dart';
+import 'package:lyrics_anki_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
 
 // Add more imports as needed
@@ -31,9 +32,10 @@ class ExportDialogState extends ConsumerState<ExportDialog> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final box = ref.read(settingsBoxProvider);
-      final saved = box?.get('export_jlpt_level');
-      if (saved != null && saved is String) {
+      final saved = ref
+          .read(settingsRepositoryProvider)
+          .getNullable<String>('export_jlpt_level');
+      if (saved != null && mounted) {
         setState(() {
           _selectedLevel = saved;
         });
@@ -85,7 +87,7 @@ class ExportDialogState extends ConsumerState<ExportDialog> {
                       borderSide: BorderSide.none,
                     ),
                   ),
-                  items: ['N5', 'N4', 'N3', 'N2', 'N1'].map((level) {
+                  items: kJlptLevels.map((level) {
                     return DropdownMenuItem(
                       value: level,
                       child: Text(level),
@@ -114,8 +116,8 @@ class ExportDialogState extends ConsumerState<ExportDialog> {
               ElevatedButton(
                 onPressed: () async {
                   await ref
-                      .read(settingsBoxProvider)
-                      ?.put('export_jlpt_level', _selectedLevel);
+                      .read(settingsRepositoryProvider)
+                      .set<String>('export_jlpt_level', _selectedLevel);
                   setState(() => _isLoading = true);
                   await widget.onExport(_selectedLevel);
                   if (!context.mounted) return;
@@ -147,10 +149,11 @@ void showAnkiExportDialog({
       onExport: (userLevel) async {
         try {
           final exportService = ref.read(ankiExportServiceProvider);
+          final analytics = ref.read(analyticsServiceProvider);
 
           // Log export initiation
           unawaited(
-            analyticsService.logExport(
+            analytics.logExport(
               songTitle: analysis.song,
               artist: analysis.artist,
               level: userLevel,
@@ -172,8 +175,11 @@ void showAnkiExportDialog({
 
           if (!context.mounted) return;
 
-          final filename =
-              '${analysis.song.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')}_${analysis.artist}.apkg';
+          final filename = _buildExportFilename(
+            analysis.song,
+            analysis.artist,
+            '.apkg',
+          );
 
           // Save file (trigger download)
           await FileSaver.instance.saveFile(
@@ -189,10 +195,12 @@ void showAnkiExportDialog({
           );
         } on Exception catch (e) {
           unawaited(
-            analyticsService.logError(
-              'Export failed: $e',
-              'export_dialog',
-            ),
+            ref
+                .read(analyticsServiceProvider)
+                .logError(
+                  'Export failed: $e',
+                  'export_dialog',
+                ),
           );
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -265,36 +273,23 @@ class PlainTextExportDialogState extends State<PlainTextExportDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Category toggles
           if (widget.vocabs.isNotEmpty)
-            CheckboxListTile(
+            _CategoryToggle(
               value: _includeVocab,
-              onChanged: (val) => setState(() => _includeVocab = val ?? true),
-              title: Text(l10n.includeVocab),
-              activeColor: AppColors.sakura,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
+              label: l10n.includeVocab,
+              onChanged: (val) => setState(() => _includeVocab = val),
             ),
           if (showGrammarToggle)
-            CheckboxListTile(
+            _CategoryToggle(
               value: _includeGrammar,
-              onChanged: (val) => setState(() => _includeGrammar = val ?? true),
-              title: Text(l10n.includeGrammar),
-              activeColor: AppColors.sakura,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
+              label: l10n.includeGrammar,
+              onChanged: (val) => setState(() => _includeGrammar = val),
             ),
           if (showKanjiToggle)
-            CheckboxListTile(
+            _CategoryToggle(
               value: _includeKanji,
-              onChanged: (val) => setState(() => _includeKanji = val ?? true),
-              title: Text(l10n.includeKanji),
-              activeColor: AppColors.sakura,
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
+              label: l10n.includeKanji,
+              onChanged: (val) => setState(() => _includeKanji = val),
             ),
           const SizedBox(height: 12),
           // Preview
@@ -343,8 +338,11 @@ class PlainTextExportDialogState extends State<PlainTextExportDialog> {
           onPressed: wordList.isEmpty
               ? null
               : () async {
-                  final filename =
-                      '${widget.songTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')}_${widget.artist}_words.txt';
+                  final filename = _buildExportFilename(
+                    widget.songTitle,
+                    widget.artist,
+                    '_words.txt',
+                  );
                   await FileSaver.instance.saveFile(
                     name: filename,
                     bytes: utf8.encode(wordList),
@@ -386,6 +384,38 @@ class PlainTextExportDialogState extends State<PlainTextExportDialog> {
           label: Text(l10n.copyToClipboard),
         ),
       ],
+    );
+  }
+}
+
+String _buildExportFilename(String songTitle, String artist, String suffix) {
+  final sanitize = RegExp(r'[<>:"/\\|?*]');
+  final safeSong = songTitle.replaceAll(sanitize, '_');
+  final safeArtist = artist.replaceAll(sanitize, '_');
+  return '${safeSong}_$safeArtist$suffix';
+}
+
+class _CategoryToggle extends StatelessWidget {
+  const _CategoryToggle({
+    required this.value,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final String label;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return CheckboxListTile(
+      value: value,
+      onChanged: (val) => onChanged(val ?? true),
+      title: Text(label),
+      activeColor: AppColors.sakura,
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      controlAffinity: ListTileControlAffinity.leading,
     );
   }
 }

@@ -9,6 +9,15 @@ import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
 import 'package:lyrics_anki_app/features/srs/domain/services/srs_service.dart';
 import 'package:lyrics_anki_app/features/srs/presentation/providers/srs_review_notifier.dart';
 
+extension _ReviewQualityUi on ReviewQuality {
+  Color get color => switch (this) {
+    ReviewQuality.again => AppColors.error,
+    ReviewQuality.hard => Colors.orange,
+    ReviewQuality.good => AppColors.matcha,
+    ReviewQuality.easy => Colors.blue,
+  };
+}
+
 class SrsReviewPage extends ConsumerStatefulWidget {
   const SrsReviewPage({super.key});
 
@@ -22,10 +31,9 @@ class _SrsReviewPageState extends ConsumerState<SrsReviewPage> {
   // Session tracking
   int _totalReviewed = 0;
   int _totalStartCount = 0;
-  int _againCount = 0;
-  int _hardCount = 0;
-  int _goodCount = 0;
-  int _easyCount = 0;
+  final Map<ReviewQuality, int> _ratingCounts = {
+    for (final q in ReviewQuality.values) q: 0,
+  };
   bool _initialized = false;
 
   void _flip() {
@@ -34,7 +42,7 @@ class _SrsReviewPageState extends ConsumerState<SrsReviewPage> {
     if (autoPlay) {
       final dueCards = ref.read(srsReviewProvider);
       if (dueCards.isNotEmpty) {
-        TtsService.speak(dueCards[0].word);
+        ref.read(ttsServiceProvider).speak(dueCards[0].word);
       }
     }
   }
@@ -45,16 +53,7 @@ class _SrsReviewPageState extends ConsumerState<SrsReviewPage> {
       setState(() {
         _isFlipped = false;
         _totalReviewed++;
-        switch (quality) {
-          case ReviewQuality.again:
-            _againCount++;
-          case ReviewQuality.hard:
-            _hardCount++;
-          case ReviewQuality.good:
-            _goodCount++;
-          case ReviewQuality.easy:
-            _easyCount++;
-        }
+        _ratingCounts[quality] = (_ratingCounts[quality] ?? 0) + 1;
       });
     }
   }
@@ -83,10 +82,7 @@ class _SrsReviewPageState extends ConsumerState<SrsReviewPage> {
     if (dueCards.isEmpty && _initialized) {
       return _SessionSummary(
         totalReviewed: _totalReviewed,
-        againCount: _againCount,
-        hardCount: _hardCount,
-        goodCount: _goodCount,
-        easyCount: _easyCount,
+        ratingCounts: Map.unmodifiable(_ratingCounts),
       );
     }
 
@@ -212,20 +208,16 @@ class _SrsReviewPageState extends ConsumerState<SrsReviewPage> {
 class _SessionSummary extends StatelessWidget {
   const _SessionSummary({
     required this.totalReviewed,
-    required this.againCount,
-    required this.hardCount,
-    required this.goodCount,
-    required this.easyCount,
+    required this.ratingCounts,
   });
 
   final int totalReviewed;
-  final int againCount;
-  final int hardCount;
-  final int goodCount;
-  final int easyCount;
+  final Map<ReviewQuality, int> ratingCounts;
 
   @override
   Widget build(BuildContext context) {
+    final goodCount = ratingCounts[ReviewQuality.good] ?? 0;
+    final easyCount = ratingCounts[ReviewQuality.easy] ?? 0;
     final accuracy = totalReviewed > 0
         ? ((goodCount + easyCount) / totalReviewed * 100).round()
         : 0;
@@ -297,26 +289,12 @@ class _SessionSummary extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          _SummaryStatItem(
-                            label: 'Again',
-                            count: againCount,
-                            color: AppColors.error,
-                          ),
-                          _SummaryStatItem(
-                            label: 'Hard',
-                            count: hardCount,
-                            color: Colors.orange,
-                          ),
-                          _SummaryStatItem(
-                            label: 'Good',
-                            count: goodCount,
-                            color: AppColors.matcha,
-                          ),
-                          _SummaryStatItem(
-                            label: 'Easy',
-                            count: easyCount,
-                            color: Colors.blue,
-                          ),
+                          for (final quality in ReviewQuality.values)
+                            _SummaryStatItem(
+                              label: quality.label,
+                              count: ratingCounts[quality] ?? 0,
+                              color: quality.color,
+                            ),
                         ],
                       ),
                     ],
@@ -385,7 +363,7 @@ class _SummaryStatItem extends StatelessWidget {
 //  Flashcard Content
 // ─────────────────────────────────────────────────────
 
-class _FlashcardContent extends StatelessWidget {
+class _FlashcardContent extends ConsumerWidget {
   const _FlashcardContent({
     required this.card,
     required this.isFlipped,
@@ -395,7 +373,7 @@ class _FlashcardContent extends StatelessWidget {
   final bool isFlipped;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -429,7 +407,7 @@ class _FlashcardContent extends StatelessWidget {
               IconButton(
                 icon: const Icon(Icons.volume_up_rounded),
                 color: AppColors.sakura,
-                onPressed: () => TtsService.speak(card.word),
+                onPressed: () => ref.read(ttsServiceProvider).speak(card.word),
               ),
             ],
           ),
@@ -483,41 +461,31 @@ class _QualityButtons extends StatelessWidget {
 
   final void Function(ReviewQuality) onSelected;
 
+  Widget _buildRow(ReviewQuality first, ReviewQuality second) {
+    return Row(
+      children: [
+        _Button(
+          label: first.label,
+          color: first.color,
+          onTap: () => onSelected(first),
+        ),
+        const SizedBox(width: 12),
+        _Button(
+          label: second.label,
+          color: second.color,
+          onTap: () => onSelected(second),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Row(
-          children: [
-            _Button(
-              label: 'Again',
-              color: AppColors.error,
-              onTap: () => onSelected(ReviewQuality.again),
-            ),
-            const SizedBox(width: 12),
-            _Button(
-              label: 'Hard',
-              color: Colors.orange,
-              onTap: () => onSelected(ReviewQuality.hard),
-            ),
-          ],
-        ),
+        _buildRow(ReviewQuality.again, ReviewQuality.hard),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            _Button(
-              label: 'Good',
-              color: AppColors.matcha,
-              onTap: () => onSelected(ReviewQuality.good),
-            ),
-            const SizedBox(width: 12),
-            _Button(
-              label: 'Easy',
-              color: Colors.blue,
-              onTap: () => onSelected(ReviewQuality.easy),
-            ),
-          ],
-        ),
+        _buildRow(ReviewQuality.good, ReviewQuality.easy),
       ],
     );
   }

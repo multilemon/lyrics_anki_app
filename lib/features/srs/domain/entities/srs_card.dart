@@ -52,5 +52,7 @@ abstract class SrsCard with _$SrsCard {
     );
   }
 
-  bool get isDue => !isSuspended && DateTime.now().isAfter(nextReview);
+  bool isDueAt(DateTime now) => !isSuspended && now.isAfter(nextReview);
+
+  bool get isDue => isDueAt(DateTime.now());
 }

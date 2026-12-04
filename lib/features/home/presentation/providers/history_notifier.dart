@@ -1,5 +1,5 @@
-import 'package:lyrics_anki_app/features/lyrics/data/lyrics_repository.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
+import 'package:lyrics_anki_app/features/lyrics/domain/repositories/i_lyrics_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'history_notifier.g.dart';
@@ -8,9 +8,8 @@ part 'history_notifier.g.dart';
 class HistoryNotifier extends _$HistoryNotifier {
   @override
   FutureOr<List<HistoryItem>> build() async {
-    final repo = ref.watch(lyricsRepositoryProvider);
+    final repo = ref.watch(historyRepositoryProvider);
 
-    // Observe database changes in real-time
     final subscription = repo.watchHistory().listen((items) {
       state = AsyncValue.data(items);
     });
@@ -36,6 +35,6 @@ class HistoryNotifier extends _$HistoryNotifier {
       targetLanguage: language,
     );
 
-    await ref.read(lyricsRepositoryProvider).saveToHistory(newItem);
+    await ref.read(historyRepositoryProvider).saveToHistory(newItem);
   }
 }

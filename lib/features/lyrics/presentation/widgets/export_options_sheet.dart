@@ -5,8 +5,8 @@ import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/export_dialogs.dart';
 import 'package:lyrics_anki_app/features/renshuu/presentation/widgets/renshuu_export_dialog.dart';
-import 'package:lyrics_anki_app/features/srs/data/repositories/hive_srs_repository.dart';
-import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/features/srs/domain/mappers/study_item_srs_mapper.dart';
+import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
 
 void showExportOptionsSheet({
@@ -18,45 +18,33 @@ void showExportOptionsSheet({
 
   final selectedState = ref.read(selectionManagerProvider);
 
-  final selectedVocabs = <Vocab>[];
-  final selectedGrammar = <Grammar>[];
-  final selectedKanji = <Kanji>[];
+  final selectedVocabs = [
+    for (final i in selectedState.vocabIndices)
+      if (i < analysis.vocabs.length) analysis.vocabs[i],
+  ];
+  final selectedGrammar = [
+    for (final i in selectedState.grammarIndices)
+      if (i < analysis.grammar.length) analysis.grammar[i],
+  ];
+  final selectedKanji = [
+    for (final i in selectedState.kanjiIndices)
+      if (i < analysis.kanji.length) analysis.kanji[i],
+  ];
 
-  final plainTextVocabs = <String>[];
-  final plainTextGrammar = <String>[];
-  final plainTextKanji = <String>[];
+  final plainTextVocabs = selectedVocabs
+      .map((v) => v.word)
+      .where((w) => w.isNotEmpty)
+      .toList();
+  final plainTextGrammar = selectedGrammar
+      .map((g) => g.point)
+      .where((p) => p.isNotEmpty)
+      .toList();
+  final plainTextKanji = selectedKanji
+      .map((k) => k.char)
+      .where((c) => c.isNotEmpty && !plainTextVocabs.contains(c))
+      .toList();
 
-  // Collect normal Vocab/Grammar/Kanji
-  for (final i in selectedState.vocabIndices) {
-    if (i < analysis.vocabs.length) {
-      selectedVocabs.add(analysis.vocabs[i]);
-      if (analysis.vocabs[i].word.isNotEmpty) {
-        plainTextVocabs.add(analysis.vocabs[i].word);
-      }
-    }
-  }
-  for (final i in selectedState.grammarIndices) {
-    if (i < analysis.grammar.length) {
-      selectedGrammar.add(analysis.grammar[i]);
-      if (analysis.grammar[i].point.isNotEmpty) {
-        plainTextGrammar.add(analysis.grammar[i].point);
-      }
-    }
-  }
-  for (final i in selectedState.kanjiIndices) {
-    if (i < analysis.kanji.length) {
-      selectedKanji.add(analysis.kanji[i]);
-      if (analysis.kanji[i].char.isNotEmpty &&
-          !plainTextVocabs.contains(analysis.kanji[i].char)) {
-        plainTextKanji.add(analysis.kanji[i].char);
-      }
-    }
-  }
-
-  if (plainTextVocabs.isEmpty &&
-      plainTextGrammar.isEmpty &&
-      plainTextKanji.isEmpty &&
-      selectedVocabs.isEmpty &&
+  if (selectedVocabs.isEmpty &&
       selectedGrammar.isEmpty &&
       selectedKanji.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -97,76 +85,20 @@ void showExportOptionsSheet({
               ),
             ),
             const SizedBox(height: 16),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.matcha.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.psychology_rounded,
-                  color: AppColors.matcha,
-                ),
-              ),
-              title: const Text('Add to Study List'),
-              subtitle: const Text(
-                'Save to in-app Spaced Repetition System',
-                style: TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 12,
-                ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+            _ExportOptionTile(
+              icon: Icons.psychology_rounded,
+              accentColor: AppColors.matcha,
+              title: 'Add to Study List',
+              subtitle: 'Save to in-app Spaced Repetition System',
               onTap: () async {
                 Navigator.pop(sheetContext);
-                final repo = ref.read(srsRepositoryProvider);
-
-                var count = 0;
-
-                for (final v in selectedVocabs) {
-                  await repo.saveCard(
-                    SrsCard.newCard(
-                      word: v.word,
-                      reading: v.reading,
-                      meaning: v.meaning,
-                      songTitle: analysis.song,
-                      artist: analysis.artist,
-                      jlptV: v.jlptV,
-                    ),
-                  );
-                  count++;
-                }
-
-                for (final g in selectedGrammar) {
-                  await repo.saveCard(
-                    SrsCard.newCard(
-                      word: g.point,
-                      reading: g.usage,
-                      meaning: g.explanation,
-                      songTitle: analysis.song,
-                      artist: analysis.artist,
-                    ),
-                  );
-                  count++;
-                }
-
-                for (final k in selectedKanji) {
-                  await repo.saveCard(
-                    SrsCard.newCard(
-                      word: k.char,
-                      reading: k.readings,
-                      meaning: k.meanings,
-                      songTitle: analysis.song,
-                      artist: analysis.artist,
-                    ),
-                  );
-                  count++;
-                }
-
+                final count = await _saveToStudyList(
+                  ref: ref,
+                  analysis: analysis,
+                  vocabs: selectedVocabs,
+                  grammar: selectedGrammar,
+                  kanji: selectedKanji,
+                );
                 if (context.mounted) {
                   ref.read(selectionManagerProvider.notifier).clear();
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -179,30 +111,11 @@ void showExportOptionsSheet({
               },
             ),
             const Divider(indent: 72, endIndent: 16, height: 1),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.sakura.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.style_rounded,
-                  color: AppColors.sakura,
-                ),
-              ),
-              title: Text(l10n.exportAnkiOption),
-              subtitle: Text(
-                l10n.exportAnkiDescription,
-                style: const TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 12,
-                ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+            _ExportOptionTile(
+              icon: Icons.style_rounded,
+              accentColor: AppColors.sakura,
+              title: l10n.exportAnkiOption,
+              subtitle: l10n.exportAnkiDescription,
               onTap: () {
                 Navigator.pop(sheetContext);
                 showAnkiExportDialog(
@@ -216,30 +129,12 @@ void showExportOptionsSheet({
               },
             ),
             const Divider(indent: 72, endIndent: 16, height: 1),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.peach.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.sync_rounded,
-                  color: AppColors.peach,
-                ),
-              ),
-              title: const Text('Export to Renshuu'),
-              subtitle: const Text(
-                'Send selected Vocab, Kanji & Grammar to Renshuu',
-                style: TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 12,
-                ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+            _ExportOptionTile(
+              icon: Icons.sync_rounded,
+              accentColor: AppColors.peach,
+              badgeAlpha: 0.14,
+              title: 'Export to Renshuu',
+              subtitle: 'Send selected Vocab, Kanji & Grammar to Renshuu',
               onTap: () {
                 Navigator.pop(sheetContext);
                 showRenshuuExportFlow(
@@ -253,30 +148,11 @@ void showExportOptionsSheet({
               },
             ),
             const Divider(indent: 72, endIndent: 16, height: 1),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.sakura.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.text_snippet_rounded,
-                  color: AppColors.sakura,
-                ),
-              ),
-              title: Text(l10n.exportPlainTextOption),
-              subtitle: Text(
-                l10n.exportPlainTextDescription,
-                style: const TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 12,
-                ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
+            _ExportOptionTile(
+              icon: Icons.text_snippet_rounded,
+              accentColor: AppColors.sakura,
+              title: l10n.exportPlainTextOption,
+              subtitle: l10n.exportPlainTextDescription,
               onTap: () {
                 Navigator.pop(sheetContext);
                 showDialog<void>(
@@ -297,4 +173,71 @@ void showExportOptionsSheet({
       ),
     ),
   );
+}
+
+Future<int> _saveToStudyList({
+  required WidgetRef ref,
+  required AnalysisResult analysis,
+  required List<Vocab> vocabs,
+  required List<Grammar> grammar,
+  required List<Kanji> kanji,
+}) async {
+  final repo = ref.read(srsRepositoryProvider);
+  final cards = [
+    for (final v in vocabs)
+      v.toSrsCard(songTitle: analysis.song, artist: analysis.artist),
+    for (final g in grammar)
+      g.toSrsCard(songTitle: analysis.song, artist: analysis.artist),
+    for (final k in kanji)
+      k.toSrsCard(songTitle: analysis.song, artist: analysis.artist),
+  ];
+  for (final card in cards) {
+    await repo.saveCard(card);
+  }
+  return cards.length;
+}
+
+class _ExportOptionTile extends StatelessWidget {
+  const _ExportOptionTile({
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.badgeAlpha = 0.1,
+  });
+
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final double badgeAlpha;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: badgeAlpha),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: accentColor),
+      ),
+      title: Text(title),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(
+          color: AppColors.textTertiary,
+          fontSize: 12,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors.textTertiary,
+      ),
+      onTap: onTap,
+    );
+  }
 }

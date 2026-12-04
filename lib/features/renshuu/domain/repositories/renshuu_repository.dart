@@ -2,14 +2,12 @@ import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_destination.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_profile.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_sync_result.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-abstract class RenshuuRepository {
+part 'renshuu_repository.g.dart';
+
+abstract interface class RenshuuRepository {
   Future<RenshuuProfile> verifyApiKey(String apiKey);
-
-  Future<List<RenshuuDestination>> fetchDestinations({
-    required String apiKey,
-    required RenshuuTermType termType,
-  });
 
   Future<Map<RenshuuTermType, List<RenshuuDestination>>> fetchAllDestinations({
     required String apiKey,
@@ -41,4 +39,9 @@ abstract class RenshuuRepository {
     required List<Grammar> grammarList,
     void Function(RenshuuSyncProgress progress)? onProgress,
   });
+}
+
+@Riverpod(keepAlive: true)
+RenshuuRepository renshuuRepository(Ref ref) {
+  throw UnimplementedError('renshuuRepositoryProvider must be overridden');
 }

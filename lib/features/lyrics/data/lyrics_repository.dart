@@ -1,39 +1,43 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
-import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
-import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
+import 'package:lyrics_anki_app/features/lyrics/data/datasources/lrclib_datasource.dart';
+import 'package:lyrics_anki_app/features/lyrics/data/parsers/analysis_response_parser.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/services/song_metadata_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
+import 'package:lyrics_anki_app/features/lyrics/domain/repositories/i_lyrics_repository.dart';
 import 'package:retry/retry.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'lyrics_repository.g.dart';
+class LyricsRepository implements ILyricsRepository {
+  LyricsRepository(
+    this._box,
+    this._metadataService, {
+    AnalyticsService? analyticsService,
+    LrclibDataSource? lrclibDataSource,
+    AnalysisResponseParser parser = const AnalysisResponseParser(),
+  }) : _analytics = analyticsService,
+       _lrclib = lrclibDataSource ?? LrclibDataSource(),
+       _parser = parser;
 
-@Riverpod(keepAlive: true)
-LyricsRepository lyricsRepository(Ref ref) {
-  final box = ref.watch(historyBoxProvider);
-  final metadataService = ref.watch(songMetadataServiceProvider);
-  return LyricsRepository(box, metadataService);
-}
-
-class LyricsRepository {
-  LyricsRepository(this._box, this._metadataService);
   final Box<HistoryItem>? _box;
   final SongMetadataService _metadataService;
+  final AnalyticsService? _analytics;
+  final LrclibDataSource _lrclib;
+  final AnalysisResponseParser _parser;
 
   // Fallback for when Hive/IndexedDB is blocked (e.g. Mobile Private Mode)
   final List<HistoryItem> _memoryStore = [];
   final _memoryStreamController = StreamController<void>.broadcast();
 
+  @override
   bool get isReady => _box != null;
 
+  @override
   Stream<AnalysisResult> analyzeSong(
     String title,
     String artist,
@@ -60,15 +64,8 @@ class LyricsRepository {
       );
 
       if (cachedItem != null) {
-        yield AnalysisResult(
-          vocabs: cachedItem.vocabs.map(repairVocabIfNeeded).toList(),
-          grammar: cachedItem.grammar,
-          kanji: cachedItem.kanji,
-          song: cachedItem.songTitle,
-          artist: cachedItem.artist,
-          lyrics: cachedItem.lyrics ?? '',
-          youtubeId: cachedItem.youtubeId,
-          verses: cachedItem.verses,
+        yield cachedItem.toAnalysisResult(
+          vocabTransform: repairVocabIfNeeded,
         );
         return;
       }
@@ -116,7 +113,7 @@ class LyricsRepository {
     if (customLyrics != null && customLyrics.trim().isNotEmpty) {
       lyricsToAnalyze = customLyrics.trim();
     } else {
-      final fetchedLyrics = await _fetchLyricsFromLrclib(
+      final fetchedLyrics = await _lrclib.fetchLyrics(
         trackName: officialTitle ?? title,
         artistName: officialArtist ?? artist,
       );
@@ -164,16 +161,18 @@ class LyricsRepository {
       }
 
       // Log successful analysis attempt
-      unawaited(
-        analyticsService.logSongAnalysis(
-          songTitle: title,
-          artist: artist,
-          language: language,
-        ),
-      );
+      if (_analytics != null) {
+        unawaited(
+          _analytics.logSongAnalysis(
+            songTitle: title,
+            artist: artist,
+            language: language,
+          ),
+        );
+      }
 
       // Clean up if the model wraps in backticks
-      final cleanText = _extractJson(text);
+      final cleanText = _parser.extractJson(text);
 
       // Check for language error *before* parsing full structure
       if (cleanText.contains('"error"') && cleanText.contains('NOT_JAPANESE')) {
@@ -201,16 +200,18 @@ class LyricsRepository {
         verses: parsedPart.verses,
       );
 
-      unawaited(
-        analyticsService.logAnalysisComplete(
-          songTitle: title,
-          artist: artist,
-          vocabCount: parsedPart.vocabs.length,
-          grammarCount: parsedPart.grammar.length,
-          kanjiCount: parsedPart.kanji.length,
-          durationMs: stopwatch.elapsedMilliseconds,
-        ),
-      );
+      if (_analytics != null) {
+        unawaited(
+          _analytics.logAnalysisComplete(
+            songTitle: title,
+            artist: artist,
+            vocabCount: parsedPart.vocabs.length,
+            grammarCount: parsedPart.grammar.length,
+            kanjiCount: parsedPart.kanji.length,
+            durationMs: stopwatch.elapsedMilliseconds,
+          ),
+        );
+      }
     } catch (e) {
       // Check for 503 Overloaded
       if (e is FirebaseAIException) {
@@ -232,6 +233,7 @@ class LyricsRepository {
     }
   }
 
+  @override
   Future<void> saveToHistory(HistoryItem item) async {
     final box = _box;
     if (box != null) {
@@ -242,6 +244,7 @@ class LyricsRepository {
     }
   }
 
+  @override
   Future<void> saveAnalysisResult(
     AnalysisResult result,
     String language,
@@ -266,6 +269,7 @@ class LyricsRepository {
     await saveToHistory(item);
   }
 
+  @override
   List<HistoryItem> getHistory({
     int limit = 50,
   }) {
@@ -309,6 +313,7 @@ class LyricsRepository {
     }
   }
 
+  @override
   Stream<List<HistoryItem>> watchHistory() async* {
     yield getHistory();
     final box = _box;
@@ -323,6 +328,7 @@ class LyricsRepository {
     }
   }
 
+  @override
   Future<void> clearHistory() async {
     final box = _box;
     if (box != null) {
@@ -333,349 +339,16 @@ class LyricsRepository {
     }
   }
 
-  Future<AnalysisResult> parseAnalysisResult(
-    String jsonString,
-  ) async {
-    // compute() is web-safe (runs sync on web, isolate on native)
-    return compute(_parseAnalysisResultIsolate, jsonString);
-  }
-
-  static AnalysisResult _parseAnalysisResultIsolate(String jsonString) {
-    try {
-      final parsed = jsonDecode(jsonString);
-      if (parsed is! Map<String, dynamic>) {
-        return AnalysisResult(vocabs: [], grammar: [], kanji: []);
-      }
-
-      final vocabs = <Vocab>[];
-      if (parsed.containsKey('vocab')) {
-        final list = parsed['vocab'] as List<dynamic>;
-        vocabs.addAll(list.map(_mapToVocab));
-      }
-
-      final grammar = <Grammar>[];
-      if (parsed.containsKey('grammar')) {
-        final list = parsed['grammar'] as List<dynamic>;
-        grammar.addAll(list.map(_mapToGrammar));
-      }
-
-      final kanji = <Kanji>[];
-      if (parsed.containsKey('kanji')) {
-        final list = parsed['kanji'] as List<dynamic>;
-        kanji.addAll(list.map(_mapToKanji));
-      }
-
-      final verses = <LyricVerse>[];
-      if (parsed.containsKey('verses')) {
-        final list = parsed['verses'] as List<dynamic>;
-        verses.addAll(list.map(_mapToLyricVerse));
-      }
-
-      var songTitle = '';
-      var artistName = '';
-
-      if (parsed.containsKey('song')) {
-        final songData = parsed['song'];
-        if (songData is Map<String, dynamic>) {
-          songTitle = songData['title']?.toString() ?? '';
-          artistName = songData['artist']?.toString() ?? '';
-        }
-      }
-
-      return AnalysisResult(
-        vocabs: vocabs,
-        grammar: grammar,
-        kanji: kanji,
-        song: songTitle,
-        artist: artistName,
-        lyrics: parsed['lyrics']?.toString() ?? '',
-        verses: verses,
-      );
-    } on Exception catch (_) {
-      throw const FormatException(
-        'Failed to parse AI response: Invalid JSON format.',
-      );
-    }
+  @override
+  Future<AnalysisResult> parseAnalysisResult(String jsonString) {
+    return _parser.parse(jsonString);
   }
 
   /// Repairs cached [Vocab] entries where `partOfSpeech` was shifted into
   /// [Vocab.jlptV] and the actual JLPT level landed in [Vocab.jlptK].
-  static Vocab repairVocabIfNeeded(Vocab v) {
-    final normalizedV = normalizeJlptLevel(v.jlptV);
-    final normalizedK = normalizeJlptLevel(v.jlptK);
-    if (normalizedV == null && normalizedK != null) {
-      final contextIsJlpt = normalizeJlptLevel(v.context) != null;
-      return Vocab(
-        word: v.word,
-        reading: v.reading,
-        meaning: v.meaning,
-        partOfSpeech: v.partOfSpeech.isNotEmpty ? v.partOfSpeech : v.jlptV,
-        jlptV: normalizedK,
-        jlptK: contextIsJlpt
-            ? (normalizeJlptLevel(v.context) ?? v.context)
-            : '',
-        context: contextIsJlpt ? '' : v.context,
-        nuanceNote: v.nuanceNote,
-      );
-    }
-    return v;
-  }
-
-  static Vocab _mapToVocab(dynamic data) {
-    if (data is List<dynamic>) {
-      if (data.isEmpty) {
-        return Vocab(
-          word: '',
-          reading: '',
-          partOfSpeech: '',
-          meaning: '',
-          jlptV: '',
-          jlptK: '',
-          context: '',
-          nuanceNote: '',
-        );
-      }
-      final col3 = _safeString(data, 3);
-      final col4 = _safeString(data, 4);
-      final col5 = _safeString(data, 5);
-      final col6 = _safeString(data, 6);
-      final col7 = _safeString(data, 7);
-
-      // Handle shifted output where Gemini put partOfSpeech at index 3
-      // (e.g. ["word","reading","meaning","Noun","N1","N2","nuance"]).
-      if (normalizeJlptLevel(col3) == null &&
-          normalizeJlptLevel(col4) != null) {
-        final col5IsJlpt = normalizeJlptLevel(col5) != null;
-        return Vocab(
-          word: _safeString(data, 0),
-          reading: _safeString(data, 1),
-          meaning: _safeString(data, 2),
-          partOfSpeech: col3,
-          jlptV: normalizeJlptLevel(col4) ?? col4,
-          jlptK: col5IsJlpt ? (normalizeJlptLevel(col5) ?? col5) : '',
-          context: col5IsJlpt ? (col7.isNotEmpty ? col6 : '') : col5,
-          nuanceNote: col7.isNotEmpty ? col7 : col6,
-        );
-      }
-
-      return Vocab(
-        word: _safeString(data, 0),
-        reading: _safeString(data, 1),
-        partOfSpeech: '',
-        meaning: _safeString(data, 2),
-        jlptV: normalizeJlptLevel(col3) ?? col3,
-        jlptK: normalizeJlptLevel(col4) ?? col4,
-        context: col5,
-        nuanceNote: col6,
-      );
-    } else if (data is Map<String, dynamic>) {
-      return Vocab(
-        word: data['word']?.toString() ?? '',
-        reading: data['reading']?.toString() ?? '',
-        partOfSpeech: data['partOfSpeech']?.toString() ?? '',
-        meaning: data['meaning']?.toString() ?? '',
-        jlptV: data['jlpt_v']?.toString() ?? '',
-        jlptK: data['jlpt_k']?.toString() ?? '',
-        context: data['context']?.toString() ?? '',
-        nuanceNote: data['nuance_note']?.toString() ?? '',
-      );
-    }
-    return Vocab(
-      word: '',
-      reading: '',
-      partOfSpeech: '',
-      meaning: '',
-      jlptV: '',
-      jlptK: '',
-      context: '',
-      nuanceNote: '',
-    );
-  }
-
-  static Grammar _mapToGrammar(dynamic data) {
-    if (data is List<dynamic>) {
-      if (data.isEmpty) {
-        return Grammar(point: '', level: '', explanation: '', usage: '');
-      }
-      return Grammar(
-        point: _safeString(data, 0),
-        level: _safeString(data, 1),
-        explanation: _safeString(data, 2),
-        usage: _safeString(data, 3),
-      );
-    } else if (data is Map<String, dynamic>) {
-      return Grammar(
-        point: data['point']?.toString() ?? '',
-        level: data['level']?.toString() ?? '',
-        explanation: data['explanation']?.toString() ?? '',
-        usage: data['usage']?.toString() ?? '',
-      );
-    }
-    return Grammar(point: '', level: '', explanation: '', usage: '');
-  }
-
-  static Kanji _mapToKanji(dynamic data) {
-    if (data is List<dynamic>) {
-      if (data.isEmpty) {
-        return Kanji(char: '', level: '', meanings: '', readings: '');
-      }
-      return Kanji(
-        char: _safeString(data, 0),
-        level: _safeString(data, 1),
-        meanings: _safeString(data, 2),
-        readings: _safeString(data, 3),
-      );
-    } else if (data is Map<String, dynamic>) {
-      return Kanji(
-        char: data['char']?.toString() ?? '',
-        level: data['level']?.toString() ?? '',
-        meanings: data['meanings']?.toString() ?? '',
-        readings: data['readings']?.toString() ?? '',
-      );
-    }
-    return Kanji(char: '', level: '', meanings: '', readings: '');
-  }
-
-  // Helper to safely get string from index, handling potential nulls or bounds
-  static String _safeString(List<dynamic> list, int index) {
-    if (index < 0 || index >= list.length) return '';
-    final val = list[index];
-    return val?.toString() ?? '';
-  }
-
-  static LyricVerse _mapToLyricVerse(dynamic data) {
-    if (data is List<dynamic>) {
-      return LyricVerse(
-        original: _safeString(data, 0),
-        translation: _safeString(data, 1),
-        nuance: _safeString(data, 2),
-      );
-    } else if (data is Map<String, dynamic>) {
-      return LyricVerse(
-        original: data['original']?.toString() ?? '',
-        translation: data['translation']?.toString() ?? '',
-        nuance: data['nuance']?.toString() ?? '',
-      );
-    }
-    return LyricVerse(original: '', translation: '', nuance: '');
-  }
-
-  String _extractJson(String text) {
-    final source = text.trim();
-    final startIndex = source.indexOf('{');
-    if (startIndex == -1) return source;
-
-    var braceCount = 0;
-    var endIndex = -1;
-    var inString = false;
-    var escaped = false;
-
-    for (var i = startIndex; i < source.length; i++) {
-      final char = source[i];
-
-      if (escaped) {
-        escaped = false;
-        continue;
-      }
-
-      if (char == r'\') {
-        escaped = true;
-        continue;
-      }
-
-      if (char == '"') {
-        inString = !inString;
-        continue;
-      }
-
-      if (inString) continue;
-
-      if (char == '{') {
-        braceCount++;
-      } else if (char == '}') {
-        braceCount--;
-        if (braceCount == 0) {
-          endIndex = i;
-          break;
-        }
-      }
-    }
-
-    if (endIndex != -1) {
-      return source.substring(startIndex, endIndex + 1);
-    }
-
-    // Fallback if structure is oddly broken
-    final lastIndex = source.lastIndexOf('}');
-    if (lastIndex > startIndex) {
-      return source.substring(startIndex, lastIndex + 1);
-    }
-
-    return source;
-  }
-
-  Future<String?> _fetchLyricsFromLrclib({
-    required String trackName,
-    required String artistName,
-  }) async {
-    debugPrint('[LRCLIB] trackName: $trackName');
-    debugPrint('[LRCLIB] artistName: $artistName');
-
-    // 1. Try precise search with track_name + artist_name
-    final precise = await _searchLrclib({
-      'track_name': trackName,
-      'artist_name': artistName,
-    });
-    if (precise != null) return precise;
-
-    // 2. Fallback: generic q search
-    return _searchLrclib({'q': '$trackName $artistName'});
-  }
-
-  Future<String?> _searchLrclib(
-    Map<String, String> queryParams,
-  ) async {
-    try {
-      final uri = Uri.https(
-        'lrclib.net',
-        '/api/search',
-        queryParams,
-      );
-
-      debugPrint('[LRCLIB] Request: $uri');
-
-      final response = await retry(
-        () => http.get(uri),
-        retryIf: (e) => e is http.ClientException || e is TimeoutException,
-        maxAttempts: 3,
-      );
-
-      if (response.statusCode == 200) {
-        final list = jsonDecode(response.body) as List<dynamic>;
-        if (list.isEmpty) return null;
-
-        // Find the first non-instrumental track if possible,
-        // or just the first one
-        final match =
-            list.firstWhere(
-                  (e) => (e as Map<String, dynamic>)['instrumental'] == false,
-                  orElse: () => list.first,
-                )
-                as Map<String, dynamic>;
-
-        final plainLyrics = match['plainLyrics'] as String?;
-        final syncedLyrics = match['syncedLyrics'] as String?;
-        return (syncedLyrics?.isNotEmpty ?? false) ? syncedLyrics : plainLyrics;
-      } else {
-        debugPrint(
-          '[LRCLIB] Error Response: ${response.statusCode} - ${response.body}',
-        );
-        return null;
-      }
-    } on Exception catch (e) {
-      debugPrint('[LRCLIB] Request Failed: $e');
-      return null;
-    }
+  @override
+  List<Vocab> repairVocabIfNeeded(List<Vocab> vocabs) {
+    return _parser.repairVocabList(vocabs);
   }
 
   static String _buildSystemInstruction(String targetLanguage) =>

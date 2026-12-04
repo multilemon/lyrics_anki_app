@@ -1,4 +1,7 @@
 import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'srs_service.g.dart';
 
 // dart format off
 enum ReviewQuality {
@@ -14,15 +17,30 @@ enum ReviewQuality {
 }
 // dart format on
 
-class SrsService {
-  SrsService();
+// Kept as an interface so alternative SRS schedulers (e.g. FSRS) can be swapped in.
+// ignore: one_member_abstracts
+abstract interface class SrsScheduler {
+  SrsCard calculateNextReview(
+    SrsCard card,
+    ReviewQuality quality, {
+    DateTime? now,
+  });
+}
+
+class SrsService implements SrsScheduler {
+  const SrsService();
 
   static const double minEaseFactor = 1.3;
 
-  /// Implements the SM-2 Spaced Repetition Algorithm
+  /// Implements the SM-2 Spaced Repetition Algorithm.
   ///
-  /// [quality] is 0-5. We map our Again/Hard/Good/Easy buttons to these values.
-  SrsCard calculateNextReview(SrsCard card, ReviewQuality quality) {
+  /// [quality] is 0-5, mapped from Again/Hard/Good/Easy.
+  @override
+  SrsCard calculateNextReview(
+    SrsCard card,
+    ReviewQuality quality, {
+    DateTime? now,
+  }) {
     final q = quality.value;
 
     var newEaseFactor = card.easeFactor;
@@ -30,7 +48,6 @@ class SrsService {
     var newRepetitions = card.repetitions;
 
     if (q >= 3) {
-      // Correct response
       if (newRepetitions == 0) {
         newInterval = 1;
       } else if (newRepetitions == 1) {
@@ -41,23 +58,23 @@ class SrsService {
 
       newRepetitions++;
 
-      // Calculate new Ease Factor (E-Factor)
       newEaseFactor = newEaseFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
       if (newEaseFactor < minEaseFactor) newEaseFactor = minEaseFactor;
     } else {
-      // Incorrect response
       newRepetitions = 0;
       newInterval = 1;
-      // Ease factor remains the same for failures in standard SM-2
     }
 
-    final now = DateTime.now();
+    final reviewTime = now ?? DateTime.now();
     return card.copyWith(
       easeFactor: newEaseFactor,
       interval: newInterval,
       repetitions: newRepetitions,
-      lastReviewed: now,
-      nextReview: now.add(Duration(days: newInterval)),
+      lastReviewed: reviewTime,
+      nextReview: reviewTime.add(Duration(days: newInterval)),
     );
   }
 }
+
+@Riverpod(keepAlive: true)
+SrsScheduler srsScheduler(Ref ref) => const SrsService();

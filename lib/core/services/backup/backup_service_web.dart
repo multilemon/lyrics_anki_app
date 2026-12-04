@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
-import 'package:lyrics_anki_app/features/srs/data/repositories/hive_srs_repository.dart';
 import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 import 'package:web/web.dart' as web;
 
 class BackupService {

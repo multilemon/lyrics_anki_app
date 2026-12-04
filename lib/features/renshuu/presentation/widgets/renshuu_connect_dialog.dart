@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
-import 'package:lyrics_anki_app/features/renshuu/data/datasources/renshuu_api_client.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/exceptions/renshuu_exception.dart';
 import 'package:lyrics_anki_app/features/renshuu/presentation/providers/renshuu_settings_notifier.dart';
 import 'package:url_launcher/url_launcher.dart';
 

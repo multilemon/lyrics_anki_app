@@ -1,77 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
-// Add more imports as needed
-
-import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
+import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/filtered_study_list.dart';
+import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/jlpt_tag.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/result_card.dart';
-import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/staggered_list_item.dart';
-import 'package:lyrics_anki_app/features/settings/presentation/providers/jlpt_level_notifier.dart';
 
-class GrammarList extends ConsumerStatefulWidget {
+class GrammarList extends StatelessWidget {
   const GrammarList({
     required this.grammarList,
     required this.isLoading,
     super.key,
   });
+
   final List<Grammar> grammarList;
   final bool isLoading;
 
   @override
-  ConsumerState<GrammarList> createState() => GrammarListState();
-}
-
-class GrammarListState extends ConsumerState<GrammarList>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final theme = Theme.of(context);
-    final jlptLevel = ref.watch(jlptLevelProvider);
-
-    final filteredItems = <MapEntry<int, Grammar>>[];
-    for (var i = 0; i < widget.grammarList.length; i++) {
-      final grammar = widget.grammarList[i];
-      if (shouldShowJlpt(grammar.level, jlptLevel)) {
-        filteredItems.add(MapEntry(i, grammar));
-      }
-    }
-
-    if (filteredItems.isEmpty) {
-      if (widget.isLoading) {
-        return const Center(
-          child: CircularProgressIndicator(color: AppColors.matcha),
-        );
-      }
-      return Center(
-        child: Text(
-          'No grammar points found.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.textTertiary,
-          ),
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88, left: 16, right: 16),
-      cacheExtent: 100,
-      itemCount: filteredItems.length,
-      itemBuilder: (context, index) {
-        final entry = filteredItems[index];
-        return StaggeredListItem(
-          index: index,
-          child: GrammarItem(
-            index: entry.key,
-            grammar: entry.value,
-          ),
-        );
-      },
+    return FilteredStudyList<Grammar>(
+      items: grammarList,
+      isLoading: isLoading,
+      emptyText: 'No grammar points found.',
+      levelExtractor: (g) => g.level,
+      itemBuilder: (context, grammar, index) => GrammarItem(
+        index: index,
+        grammar: grammar,
+      ),
     );
   }
 }
@@ -116,12 +72,7 @@ class GrammarItem extends ConsumerWidget {
             ),
         ],
       ),
-      trailingTag: grammar.level.trim().isNotEmpty
-          ? Tag(
-              label: grammar.level,
-              color: AppColors.sakura,
-            )
-          : const Tag(label: 'Other', color: AppColors.textTertiary),
+      trailingTag: JlptTag(level: grammar.level, color: AppColors.sakura),
       isSelected: isSelected,
       onToggle: () {
         ref

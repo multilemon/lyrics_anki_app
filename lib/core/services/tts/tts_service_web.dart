@@ -1,16 +1,20 @@
+import 'package:lyrics_anki_app/core/services/tts_service.dart';
 import 'package:web/web.dart' as web;
 
-class TtsService {
-  TtsService._();
+class WebTtsService implements TtsService {
+  const WebTtsService();
 
-  static void speak(String text) {
+  @override
+  void speak(String text, {String lang = 'ja-JP'}) {
     try {
       final synth = web.window.speechSynthesis;
       final utterance = web.SpeechSynthesisUtterance(text);
-      utterance.lang = 'ja-JP';
+      utterance.lang = lang;
       synth.speak(utterance);
     } on Object catch (_) {
-      // Ignore
+      // Ignore speech synthesis errors on unsupported browsers.
     }
   }
 }
+
+TtsService createPlatformTtsService() => const WebTtsService();

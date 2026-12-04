@@ -6,6 +6,11 @@ class AppTheme {
   const AppTheme._();
 
   static ThemeData get light {
+    final defaultInputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: AppColors.border),
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -30,13 +35,7 @@ class AppTheme {
             labelSmall: AppTextStyles.label,
           ).apply(
             fontFamily: 'Noto Sans',
-            fontFamilyFallback: const [
-              'Noto Sans JP',
-              'Noto Sans Thai',
-              'Noto Sans Myanmar',
-              'Noto Sans SC',
-              'Noto Sans TC',
-            ],
+            fontFamilyFallback: AppTextStyles.fontFallbacks,
           ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -84,14 +83,8 @@ class AppTheme {
           horizontal: 20,
           vertical: 18,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
+        border: defaultInputBorder,
+        enabledBorder: defaultInputBorder,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(

@@ -7,6 +7,7 @@ import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/renshuu/data/datasources/renshuu_api_client.dart';
 import 'package:lyrics_anki_app/features/renshuu/data/repositories/renshuu_repository_impl.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_destination.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/exceptions/renshuu_exception.dart';
 
 void main() {
   http.Response jsonResponse(Map<String, dynamic> data, [int status = 200]) {
@@ -38,7 +39,6 @@ void main() {
 
       final repo = RenshuuRepositoryImpl(
         RenshuuApiClient(client: mockHttp),
-        null,
       );
 
       final profile = await repo.verifyApiKey('test-key');
@@ -56,7 +56,6 @@ void main() {
 
       final repo = RenshuuRepositoryImpl(
         RenshuuApiClient(client: mockHttp),
-        null,
       );
 
       await expectLater(
@@ -125,13 +124,10 @@ void main() {
 
       final repo = RenshuuRepositoryImpl(
         RenshuuApiClient(client: mockHttp),
-        null,
       );
 
-      final vocabDestinations = await repo.fetchDestinations(
-        apiKey: 'key',
-        termType: RenshuuTermType.vocab,
-      );
+      final allDestinations = await repo.fetchAllDestinations(apiKey: 'key');
+      final vocabDestinations = allDestinations[RenshuuTermType.vocab] ?? [];
       expect(vocabDestinations, hasLength(2));
       expect(vocabDestinations[0].kind, RenshuuDestinationKind.schedule);
       expect(vocabDestinations[0].name, 'Song Vocab');
@@ -208,7 +204,6 @@ void main() {
 
         final repo = RenshuuRepositoryImpl(
           RenshuuApiClient(client: mockHttp),
-          null,
         );
 
         const dest = RenshuuDestination(
@@ -280,7 +275,6 @@ void main() {
 
       final repo = RenshuuRepositoryImpl(
         RenshuuApiClient(client: mockHttp),
-        null,
       );
 
       const dest = RenshuuDestination(
@@ -358,7 +352,6 @@ void main() {
 
         final repo = RenshuuRepositoryImpl(
           RenshuuApiClient(client: mockHttp),
-          null,
         );
 
         const dest = RenshuuDestination(

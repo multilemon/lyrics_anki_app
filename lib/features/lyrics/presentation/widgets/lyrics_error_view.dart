@@ -1,12 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
-import 'package:lyrics_anki_app/features/home/presentation/pages/home_page.dart';
+import 'package:lyrics_anki_app/features/home/presentation/providers/home_form_signal_provider.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/paste_lyrics_provider.dart';
-import 'package:lyrics_anki_app/features/main/presentation/pages/main_page.dart';
+import 'package:lyrics_anki_app/features/settings/presentation/providers/target_language_notifier.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
 
 class LyricsErrorView extends ConsumerWidget {
@@ -111,23 +113,18 @@ class LyricsErrorView extends ConsumerWidget {
                                 clearHomeFormSignalProvider.notifier,
                               )
                               .increment();
-                          ref.read(navIndexProvider.notifier).index = 0;
-                          // Small delay to let home rebuild
-                          Future.delayed(
-                            const Duration(milliseconds: 100),
-                            () {
-                              if (context.mounted) {
-                                ref
-                                    .read(
-                                      lyricsProvider.notifier,
-                                    )
-                                    .analyzeSong(
-                                      s.title,
-                                      s.artist,
-                                      'English',
-                                    );
-                              }
-                            },
+                          ref.read(selectionManagerProvider.notifier).clear();
+                          final targetLanguage = ref.read(
+                            targetLanguageProvider,
+                          );
+                          unawaited(
+                            ref
+                                .read(lyricsProvider.notifier)
+                                .analyzeSong(
+                                  s.title,
+                                  s.artist,
+                                  targetLanguage,
+                                ),
                           );
                         },
                       ),

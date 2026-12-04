@@ -27,7 +27,7 @@ class AppColors {
   static const Color frost = Color(0x1AFFFFFF); // ~10% opaque white on dark
 
   // Text Colors — Warm neutrals on dark
-  static const Color textPrimary = Color(0xFFE8E4DF);
+  static const Color textPrimary = white;
   static const Color textSecondary = Color(0xFF8B9EC7);
   static const Color textTertiary = Color(0xFF5A6F8A);
 

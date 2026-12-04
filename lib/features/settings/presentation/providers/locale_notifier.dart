@@ -1,36 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
+import 'package:lyrics_anki_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'locale_notifier.g.dart';
 
 @riverpod
 class LocaleNotifier extends _$LocaleNotifier {
-  static const _kLocaleKey = 'app_locale';
+  static const _key = 'app_locale';
 
   @override
   Locale build() {
-    final box = ref.watch(settingsBoxProvider);
-    final savedCode = box?.get(_kLocaleKey);
+    final saved = ref
+        .watch(settingsRepositoryProvider)
+        .getNullable<String>(_key);
+    if (saved == null || saved.isEmpty) return const Locale('en');
 
-    if (savedCode != null && savedCode is String) {
-      if (savedCode.contains('_')) {
-        final parts = savedCode.split('_');
-        return Locale(parts[0], parts[1]);
-      }
-      return Locale(savedCode);
+    if (saved.contains('_')) {
+      final parts = saved.split('_');
+      return Locale.fromSubtags(languageCode: parts[0], scriptCode: parts[1]);
     }
-
-    return const Locale('en');
+    return Locale(saved);
   }
 
   Future<void> setLocale(Locale locale) async {
     state = locale;
-    final box = ref.read(settingsBoxProvider);
-    // Store as "en", "zh_Hans", etc.
-    final code = locale.scriptCode != null
+    final value = locale.scriptCode != null
         ? '${locale.languageCode}_${locale.scriptCode}'
         : locale.languageCode;
-    await box?.put(_kLocaleKey, code);
+    await ref.read(settingsRepositoryProvider).set<String>(_key, value);
   }
 }

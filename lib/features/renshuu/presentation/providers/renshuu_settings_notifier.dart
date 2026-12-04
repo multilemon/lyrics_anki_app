@@ -1,7 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
-import 'package:lyrics_anki_app/features/renshuu/data/repositories/renshuu_repository_impl.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_profile.dart';
+import 'package:lyrics_anki_app/features/renshuu/domain/repositories/renshuu_repository.dart';
+import 'package:lyrics_anki_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'renshuu_settings_notifier.freezed.dart';
@@ -26,15 +26,15 @@ class RenshuuSettingsNotifier extends _$RenshuuSettingsNotifier {
 
   @override
   RenshuuSettingsState build() {
-    final box = ref.watch(settingsBoxProvider);
-    final savedKey = box?.get(_kApiKeyStorageKey);
-    final savedName = box?.get(_kProfileNameStorageKey);
+    final settings = ref.watch(settingsRepositoryProvider);
+    final savedKey = settings.getNullable<String>(_kApiKeyStorageKey);
+    final savedName = settings.getNullable<String>(_kProfileNameStorageKey);
 
     return RenshuuSettingsState(
-      apiKey: savedKey is String && savedKey.trim().isNotEmpty
+      apiKey: savedKey != null && savedKey.trim().isNotEmpty
           ? savedKey.trim()
           : null,
-      profileName: savedName is String && savedName.trim().isNotEmpty
+      profileName: savedName != null && savedName.trim().isNotEmpty
           ? savedName.trim()
           : null,
     );
@@ -45,9 +45,9 @@ class RenshuuSettingsNotifier extends _$RenshuuSettingsNotifier {
     final repo = ref.read(renshuuRepositoryProvider);
     final profile = await repo.verifyApiKey(trimmedKey);
 
-    final box = ref.read(settingsBoxProvider);
-    await box?.put(_kApiKeyStorageKey, trimmedKey);
-    await box?.put(_kProfileNameStorageKey, profile.realName);
+    final settings = ref.read(settingsRepositoryProvider);
+    await settings.set<String>(_kApiKeyStorageKey, trimmedKey);
+    await settings.set<String>(_kProfileNameStorageKey, profile.realName);
 
     state = RenshuuSettingsState(
       apiKey: trimmedKey,
@@ -58,9 +58,9 @@ class RenshuuSettingsNotifier extends _$RenshuuSettingsNotifier {
   }
 
   Future<void> disconnect() async {
-    final box = ref.read(settingsBoxProvider);
-    await box?.delete(_kApiKeyStorageKey);
-    await box?.delete(_kProfileNameStorageKey);
+    final settings = ref.read(settingsRepositoryProvider);
+    await settings.delete(_kApiKeyStorageKey);
+    await settings.delete(_kProfileNameStorageKey);
 
     state = const RenshuuSettingsState();
   }

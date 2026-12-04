@@ -1,23 +1,22 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/services/tts_service.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
+import 'package:lyrics_anki_app/features/lyrics/domain/entities/study_item.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/result_card.dart';
-import 'package:lyrics_anki_app/features/srs/data/repositories/hive_srs_repository.dart';
-import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 
 class InteractiveLookupSheet extends ConsumerStatefulWidget {
   const InteractiveLookupSheet({
-    required this.type,
-    required this.data,
+    required this.item,
     required this.analysis,
     super.key,
   });
 
-  final String type; // 'vocab', 'grammar', 'kanji'
-  final dynamic data; // Vocab, Grammar, or Kanji
+  final StudyItem item;
   final AnalysisResult analysis;
 
   @override
@@ -29,11 +28,7 @@ class _InteractiveLookupSheetState
     extends ConsumerState<InteractiveLookupSheet> {
   bool _isInStudyList = false;
 
-  String get _word {
-    if (widget.type == 'vocab') return (widget.data as Vocab).word;
-    if (widget.type == 'grammar') return (widget.data as Grammar).point;
-    return (widget.data as Kanji).char;
-  }
+  String get _word => widget.item.word;
 
   @override
   void initState() {
@@ -65,38 +60,10 @@ class _InteractiveLookupSheetState
           );
         }
       } else {
-        SrsCard card;
-        if (widget.type == 'vocab') {
-          final v = widget.data as Vocab;
-          card = SrsCard.newCard(
-            word: v.word,
-            reading: v.reading,
-            meaning: v.meaning,
-            songTitle: widget.analysis.song,
-            artist: widget.analysis.artist,
-            jlptV: v.jlptV,
-            context: v.context,
-          );
-        } else if (widget.type == 'grammar') {
-          final g = widget.data as Grammar;
-          card = SrsCard.newCard(
-            word: g.point,
-            reading: g.usage,
-            meaning: g.explanation,
-            songTitle: widget.analysis.song,
-            artist: widget.analysis.artist,
-          );
-        } else {
-          final k = widget.data as Kanji;
-          card = SrsCard.newCard(
-            word: k.char,
-            reading: k.readings,
-            meaning: k.meanings,
-            songTitle: widget.analysis.song,
-            artist: widget.analysis.artist,
-          );
-        }
-
+        final card = widget.item.toSrsCard(
+          songTitle: widget.analysis.song,
+          artist: widget.analysis.artist,
+        );
         await repo.saveCard(card);
         setState(() => _isInStudyList = true);
         if (mounted) {
@@ -123,173 +90,20 @@ class _InteractiveLookupSheetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final item = widget.item;
+    final themeColor = item.accentColor;
+    final jlptLevel = item.jlptLevel;
 
-    // Build contents depending on type
-    Widget detailsWidget;
-    var typeLabel = '';
-    var themeColor = AppColors.sakura;
-
-    if (widget.type == 'vocab') {
-      typeLabel = 'Vocabulary';
-      themeColor = AppColors.sakura;
-      final v = widget.data as Vocab;
-      detailsWidget = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                v.reading,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontFamily: 'Serif',
-                ),
-              ),
-              if (v.partOfSpeech.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '[${v.partOfSpeech}]',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: themeColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            v.meaning,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.textPrimary,
-              height: 1.5,
-            ),
-          ),
-          if (v.context.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Song Context:',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceLight.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppColors.border.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                v.context,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ],
-          if (v.nuanceNote.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Nuance Note:',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              v.nuanceNote,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ],
-      );
-    } else if (widget.type == 'grammar') {
-      typeLabel = 'Grammar';
-      themeColor = AppColors.accent;
-      final g = widget.data as Grammar;
-      detailsWidget = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Usage: ${g.usage}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            g.explanation,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.textPrimary,
-              height: 1.5,
-            ),
-          ),
-        ],
-      );
-    } else {
-      typeLabel = 'Kanji';
-      themeColor = AppColors.peach;
-      final k = widget.data as Kanji;
-      detailsWidget = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Readings:',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textTertiary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  k.readings,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontFamily: 'Serif',
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Meanings:',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textTertiary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            k.meanings,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.textPrimary,
-              height: 1.5,
-            ),
-          ),
-        ],
-      );
-    }
-
-    var jlptLevel = '';
-    if (widget.type == 'vocab') jlptLevel = (widget.data as Vocab).jlptV;
-    if (widget.type == 'grammar') jlptLevel = (widget.data as Grammar).level;
-    if (widget.type == 'kanji') jlptLevel = (widget.data as Kanji).level;
+    final detailsWidget = switch (item) {
+      VocabStudyItem(:final vocab) => _VocabLookupDetails(
+        vocab: vocab,
+        accentColor: themeColor,
+      ),
+      GrammarStudyItem(:final grammar) => _GrammarLookupDetails(
+        grammar: grammar,
+      ),
+      KanjiStudyItem(:final kanji) => _KanjiLookupDetails(kanji: kanji),
+    };
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -310,7 +124,6 @@ class _InteractiveLookupSheetState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Drag indicator handle
                   Center(
                     child: Container(
                       width: 44,
@@ -322,8 +135,6 @@ class _InteractiveLookupSheetState
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Header Badge Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -343,7 +154,7 @@ class _InteractiveLookupSheetState
                               ),
                             ),
                             child: Text(
-                              typeLabel,
+                              item.typeLabel,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: themeColor,
                                 fontWeight: FontWeight.bold,
@@ -367,11 +178,8 @@ class _InteractiveLookupSheetState
                     ],
                   ),
                   const SizedBox(height: 8),
-
-                  // Word & Action Buttons Row
                   Row(
                     children: [
-                      // Text Word
                       Expanded(
                         child: Text(
                           _word,
@@ -383,19 +191,16 @@ class _InteractiveLookupSheetState
                         ),
                       ),
                       const SizedBox(width: 8),
-
-                      // Speak Button
                       IconButton.filledTonal(
                         icon: const Icon(Icons.volume_up_rounded),
-                        onPressed: () => TtsService.speak(_word),
+                        onPressed: () =>
+                            ref.read(ttsServiceProvider).speak(_word),
                         style: IconButton.styleFrom(
                           foregroundColor: themeColor,
                           backgroundColor: themeColor.withValues(alpha: 0.1),
                         ),
                       ),
                       const SizedBox(width: 8),
-
-                      // Bookmark/StudyList Button
                       IconButton.filled(
                         icon: Icon(
                           _isInStudyList
@@ -413,8 +218,6 @@ class _InteractiveLookupSheetState
                     ],
                   ),
                   const Divider(height: 32),
-
-                  // Dynamic details content
                   detailsWidget,
                 ],
               ),
@@ -422,6 +225,186 @@ class _InteractiveLookupSheetState
           ),
         ),
       ),
+    );
+  }
+}
+
+class _VocabLookupDetails extends StatelessWidget {
+  const _VocabLookupDetails({
+    required this.vocab,
+    required this.accentColor,
+  });
+
+  final Vocab vocab;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              vocab.reading,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: AppColors.textSecondary,
+                fontFamily: 'Serif',
+              ),
+            ),
+            if (vocab.partOfSpeech.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(
+                '[${vocab.partOfSpeech}]',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: accentColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          vocab.meaning,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: AppColors.textPrimary,
+            height: 1.5,
+          ),
+        ),
+        if (vocab.context.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Song Context:',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLight.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Text(
+              vocab.context,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+        if (vocab.nuanceNote.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Nuance Note:',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            vocab.nuanceNote,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _GrammarLookupDetails extends StatelessWidget {
+  const _GrammarLookupDetails({required this.grammar});
+
+  final Grammar grammar;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Usage: ${grammar.usage}',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          grammar.explanation,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: AppColors.textPrimary,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _KanjiLookupDetails extends StatelessWidget {
+  const _KanjiLookupDetails({required this.kanji});
+
+  final Kanji kanji;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Readings:',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textTertiary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                kanji.readings,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontFamily: 'Serif',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Meanings:',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: AppColors.textTertiary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          kanji.meanings,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: AppColors.textPrimary,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }

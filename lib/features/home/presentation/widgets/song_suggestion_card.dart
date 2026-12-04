@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
+import 'package:lyrics_anki_app/core/widgets/difficulty_badge.dart';
+import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 
 /// A delicate, animated empty-state widget for the home page.
 ///
@@ -177,7 +179,7 @@ class _SongSuggestion {
   final String title;
   final String artist;
   final String artistJa;
-  final String difficulty; // e.g. "Beginner", "Intermediate"
+  final SongDifficulty difficulty;
   final IconData icon;
 }
 
@@ -186,21 +188,21 @@ const _kSuggestions = [
     title: 'Lemon',
     artist: 'Kenshi Yonezu',
     artistJa: '米津玄師',
-    difficulty: 'Intermediate',
+    difficulty: SongDifficulty.intermediate,
     icon: Icons.music_note_rounded,
   ),
   _SongSuggestion(
     title: '夜に駆ける',
     artist: 'YOASOBI',
     artistJa: 'YOASOBI',
-    difficulty: 'Intermediate',
+    difficulty: SongDifficulty.intermediate,
     icon: Icons.nightlife_rounded,
   ),
   _SongSuggestion(
     title: 'さくら (独唱)',
     artist: 'Naotaro Moriyama',
     artistJa: '森山直太朗',
-    difficulty: 'Beginner',
+    difficulty: SongDifficulty.beginner,
     icon: Icons.local_florist_rounded,
   ),
 ];
@@ -229,8 +231,6 @@ class _SuggestionTileState extends State<_SuggestionTile> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = widget.suggestion;
-
-    final isBeginnerFriendly = s.difficulty == 'Beginner';
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -307,28 +307,9 @@ class _SuggestionTileState extends State<_SuggestionTile> {
                   ),
                 ),
 
-                // Difficulty badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isBeginnerFriendly
-                        ? AppColors.success.withValues(alpha: 0.12)
-                        : AppColors.sakura.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    s.difficulty,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: isBeginnerFriendly
-                          ? AppColors.success
-                          : AppColors.sakura,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 10,
-                    ),
-                  ),
+                DifficultyBadge(
+                  difficulty: s.difficulty,
+                  compact: true,
                 ),
 
                 const SizedBox(width: 4),

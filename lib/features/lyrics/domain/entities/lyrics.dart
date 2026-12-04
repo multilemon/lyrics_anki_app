@@ -1,5 +1,6 @@
 import 'package:hive_ce/hive.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 
 part 'lyrics.g.dart';
 
@@ -107,7 +108,7 @@ class LyricVerse {
 }
 
 @HiveType(typeId: 0)
-class HistoryItem extends HiveObject {
+class HistoryItem {
   HistoryItem({
     required this.songTitle,
     required this.artist,
@@ -155,6 +156,21 @@ class HistoryItem extends HiveObject {
   /// Computes difficulty from stored vocab/kanji JLPT data.
   SongDifficulty get difficulty =>
       SongDifficulty.fromVocabsAndKanji(vocabs, kanji);
+
+  AnalysisResult toAnalysisResult({
+    List<Vocab> Function(List<Vocab>)? vocabTransform,
+  }) {
+    return AnalysisResult(
+      vocabs: vocabTransform != null ? vocabTransform(vocabs) : vocabs,
+      grammar: grammar,
+      kanji: kanji,
+      song: songTitle,
+      artist: artist,
+      youtubeId: youtubeId,
+      lyrics: lyrics ?? '',
+      verses: verses,
+    );
+  }
 }
 
 class SongNotFoundException implements Exception {
@@ -221,10 +237,9 @@ enum SongDifficulty {
     final total = dist.values.fold(0, (s, v) => s + v);
     if (total == 0) return SongDifficulty.beginner;
 
-    const weights = {'N5': 1, 'N4': 2, 'N3': 3, 'N2': 4, 'N1': 5};
     var weightedSum = 0.0;
     for (final entry in dist.entries) {
-      weightedSum += (weights[entry.key] ?? 0) * entry.value;
+      weightedSum += getJlptDifficultyWeight(entry.key) * entry.value;
     }
 
     final avgLevel = weightedSum / total;
@@ -241,11 +256,7 @@ enum SongDifficulty {
     List<Kanji> kanji,
   ) {
     final dist = <String, int>{
-      'N5': 0,
-      'N4': 0,
-      'N3': 0,
-      'N2': 0,
-      'N1': 0,
+      for (final level in kJlptLevels) level: 0,
     };
 
     for (final v in vocabs) {

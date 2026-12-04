@@ -2,31 +2,16 @@ import 'dart:convert';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-class AnalyticsService {
-  final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
+part 'analytics_service.g.dart';
 
+abstract interface class AnalyticsService {
   Future<void> logSongAnalysis({
     required String songTitle,
     required String artist,
     required String language,
-  }) async {
-    const name = 'search_song'; // Standardized name
-    final parameters = {
-      'search_term': '$songTitle $artist', // Standard parameter
-      'song_title': songTitle,
-      'artist': artist,
-      'language': language,
-    };
-
-    _logToConsole(name, parameters);
-
-    try {
-      await _analytics.logEvent(name: name, parameters: parameters);
-    } on Exception catch (e) {
-      debugPrint('Analytics error: $e');
-    }
-  }
+  });
 
   Future<void> logAnalysisComplete({
     required String songTitle,
@@ -35,26 +20,7 @@ class AnalyticsService {
     required int grammarCount,
     required int kanjiCount,
     required int durationMs,
-  }) async {
-    const name = 'analysis_complete';
-    final parameters = {
-      'song_title': songTitle,
-      'artist': artist,
-      'vocab_count': vocabCount,
-      'grammar_count': grammarCount,
-      'kanji_count': kanjiCount,
-      'total_items': vocabCount + grammarCount + kanjiCount,
-      'duration_ms': durationMs,
-    };
-
-    _logToConsole(name, parameters);
-
-    try {
-      await _analytics.logEvent(name: name, parameters: parameters);
-    } on Exception catch (e) {
-      debugPrint('Analytics error: $e');
-    }
-  }
+  });
 
   Future<void> logExport({
     required String songTitle,
@@ -63,9 +29,69 @@ class AnalyticsService {
     required int vocabCount,
     required int grammarCount,
     required int kanjiCount,
-  }) async {
-    const name = 'export_anki';
-    final parameters = {
+  });
+
+  Future<void> logItemView({
+    required String type,
+    required String item,
+    required String source,
+  });
+
+  Future<void> logError(String error, [String? context]);
+}
+
+class FirebaseAnalyticsService implements AnalyticsService {
+  FirebaseAnalyticsService([FirebaseAnalytics? analytics])
+    : _analytics = analytics;
+
+  FirebaseAnalytics? _analytics;
+
+  FirebaseAnalytics get _instance => _analytics ??= FirebaseAnalytics.instance;
+
+  @override
+  Future<void> logSongAnalysis({
+    required String songTitle,
+    required String artist,
+    required String language,
+  }) {
+    return _logEvent('search_song', {
+      'search_term': '$songTitle $artist',
+      'song_title': songTitle,
+      'artist': artist,
+      'language': language,
+    });
+  }
+
+  @override
+  Future<void> logAnalysisComplete({
+    required String songTitle,
+    required String artist,
+    required int vocabCount,
+    required int grammarCount,
+    required int kanjiCount,
+    required int durationMs,
+  }) {
+    return _logEvent('analysis_complete', {
+      'song_title': songTitle,
+      'artist': artist,
+      'vocab_count': vocabCount,
+      'grammar_count': grammarCount,
+      'kanji_count': kanjiCount,
+      'total_items': vocabCount + grammarCount + kanjiCount,
+      'duration_ms': durationMs,
+    });
+  }
+
+  @override
+  Future<void> logExport({
+    required String songTitle,
+    required String artist,
+    required String level,
+    required int vocabCount,
+    required int grammarCount,
+    required int kanjiCount,
+  }) {
+    return _logEvent('export_anki', {
       'song_title': songTitle,
       'artist': artist,
       'jlpt_level': level,
@@ -73,59 +99,52 @@ class AnalyticsService {
       'grammar_count': grammarCount,
       'kanji_count': kanjiCount,
       'card_count': vocabCount + grammarCount + kanjiCount,
-    };
-
-    _logToConsole(name, parameters);
-
-    try {
-      await _analytics.logEvent(name: name, parameters: parameters);
-    } on Exception catch (e) {
-      debugPrint('Analytics error: $e');
-    }
+    });
   }
 
+  @override
   Future<void> logItemView({
-    required String type, // vocab, grammar, kanji
+    required String type,
     required String item,
-    required String source, // list_view, lyrics_highlight
+    required String source,
   }) async {
-    const name = 'select_content'; // Standard Firebase event name
-    final parameters = {
+    final parameters = <String, Object>{
       'content_type': type,
       'item_id': item,
       'method': source,
     };
 
-    _logToConsole(name, parameters);
+    _logToConsole('select_content', parameters);
 
     try {
-      await _analytics.logSelectContent(
+      await _instance.logSelectContent(
         contentType: type,
         itemId: item,
       );
-      // Also log custom param for method
-      await _analytics.logEvent(
+      await _instance.logEvent(
         name: 'view_item_detail',
         parameters: parameters,
       );
-    } on Exception catch (e) {
+    } on Object catch (e) {
       debugPrint('Analytics error: $e');
     }
   }
 
-  Future<void> logError(String error, [String? context]) async {
-    const name = 'app_exception';
-    final parameters = {
+  @override
+  Future<void> logError(String error, [String? context]) {
+    return _logEvent('app_exception', {
       'message': error,
       'context': ?context,
       'fatal': false,
-    };
+    });
+  }
 
+  Future<void> _logEvent(String name, Map<String, Object> parameters) async {
     _logToConsole(name, parameters);
 
     try {
-      await _analytics.logEvent(name: name, parameters: parameters);
-    } on Exception catch (e) {
+      await _instance.logEvent(name: name, parameters: parameters);
+    } on Object catch (e) {
       debugPrint('Analytics error: $e');
     }
   }
@@ -138,6 +157,7 @@ class AnalyticsService {
   }
 }
 
-// Global provider (simple DI, or use Riverpod if preferred,
-// but this is stateless mostly)
-final analyticsService = AnalyticsService();
+@Riverpod(keepAlive: true)
+AnalyticsService analyticsService(Ref ref) {
+  return FirebaseAnalyticsService();
+}

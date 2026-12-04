@@ -3,23 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_destination.dart';
 import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_profile.dart';
-
-class RenshuuApiException implements Exception {
-  const RenshuuApiException(
-    this.message, {
-    this.statusCode,
-    this.isAuthError = false,
-    this.isRateLimited = false,
-  });
-
-  final String message;
-  final int? statusCode;
-  final bool isAuthError;
-  final bool isRateLimited;
-
-  @override
-  String toString() => message;
-}
+import 'package:lyrics_anki_app/features/renshuu/domain/exceptions/renshuu_exception.dart';
 
 class RenshuuApiClient {
   RenshuuApiClient({http.Client? client}) : _client = client ?? http.Client();
@@ -33,116 +17,91 @@ class RenshuuApiClient {
     'Accept': 'application/json',
   };
 
-  Future<Map<String, dynamic>> getProfile(String apiKey) async {
-    final uri = Uri.parse('$_baseUrl/profile');
+  Map<String, String> _destinationQueryParam(RenshuuDestination destination) {
+    final key = destination.kind == RenshuuDestinationKind.schedule
+        ? 'sched_id'
+        : 'list_id';
+    return {key: destination.id};
+  }
+
+  Future<Map<String, dynamic>> _get(
+    String apiKey,
+    String path, {
+    Map<String, String>? queryParameters,
+  }) async {
+    final uri = Uri.parse('$_baseUrl$path').replace(
+      queryParameters: queryParameters,
+    );
     final response = await _client.get(uri, headers: _headers(apiKey));
     return _decodeResponse(response);
   }
 
-  Future<Map<String, dynamic>> getSchedules(String apiKey) async {
-    final uri = Uri.parse('$_baseUrl/schedule');
-    final response = await _client.get(uri, headers: _headers(apiKey));
+  Future<Map<String, dynamic>> _put(
+    String apiKey,
+    String path, {
+    Map<String, String>? queryParameters,
+  }) async {
+    final uri = Uri.parse('$_baseUrl$path').replace(
+      queryParameters: queryParameters,
+    );
+    final response = await _client.put(uri, headers: _headers(apiKey));
     return _decodeResponse(response);
   }
+
+  Future<Map<String, dynamic>> getProfile(String apiKey) =>
+      _get(apiKey, '/profile');
+
+  Future<Map<String, dynamic>> getSchedules(String apiKey) =>
+      _get(apiKey, '/schedule');
 
   Future<Map<String, dynamic>> createSchedule(
     String apiKey, {
     required String name,
     required String booktype,
-  }) async {
-    final uri = Uri.parse('$_baseUrl/schedule').replace(
-      queryParameters: {
-        'name': name,
-        'booktype': booktype,
-      },
-    );
-    final response = await _client.put(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  }) => _put(
+    apiKey,
+    '/schedule',
+    queryParameters: {'name': name, 'booktype': booktype},
+  );
 
-  Future<Map<String, dynamic>> getLists(String apiKey) async {
-    final uri = Uri.parse('$_baseUrl/lists');
-    final response = await _client.get(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  Future<Map<String, dynamic>> getLists(String apiKey) =>
+      _get(apiKey, '/lists');
 
-  Future<Map<String, dynamic>> searchWords(
-    String apiKey,
-    String query,
-  ) async {
-    final uri = Uri.parse('$_baseUrl/word/search').replace(
-      queryParameters: {
-        'value': query,
-      },
-    );
-    final response = await _client.get(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  Future<Map<String, dynamic>> searchWords(String apiKey, String query) =>
+      _get(apiKey, '/word/search', queryParameters: {'value': query});
 
   Future<Map<String, dynamic>> addWordToDestination(
     String apiKey, {
     required String wordId,
     required RenshuuDestination destination,
-  }) async {
-    final queryKey = destination.kind == RenshuuDestinationKind.schedule
-        ? 'sched_id'
-        : 'list_id';
-    final uri = Uri.parse('$_baseUrl/word/$wordId').replace(
-      queryParameters: {
-        queryKey: destination.id,
-      },
-    );
-    final response = await _client.put(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  }) => _put(
+    apiKey,
+    '/word/$wordId',
+    queryParameters: _destinationQueryParam(destination),
+  );
 
   Future<Map<String, dynamic>> addKanjiToDestination(
     String apiKey, {
     required String kanji,
     required RenshuuDestination destination,
-  }) async {
-    final queryKey = destination.kind == RenshuuDestinationKind.schedule
-        ? 'sched_id'
-        : 'list_id';
-    final encodedKanji = Uri.encodeComponent(kanji);
-    final uri = Uri.parse('$_baseUrl/kanji/$encodedKanji').replace(
-      queryParameters: {
-        queryKey: destination.id,
-      },
-    );
-    final response = await _client.put(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  }) => _put(
+    apiKey,
+    '/kanji/${Uri.encodeComponent(kanji)}',
+    queryParameters: _destinationQueryParam(destination),
+  );
 
-  Future<Map<String, dynamic>> searchGrammar(
-    String apiKey,
-    String query,
-  ) async {
-    final uri = Uri.parse('$_baseUrl/grammar/search').replace(
-      queryParameters: {
-        'value': query,
-      },
-    );
-    final response = await _client.get(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  Future<Map<String, dynamic>> searchGrammar(String apiKey, String query) =>
+      _get(apiKey, '/grammar/search', queryParameters: {'value': query});
 
   Future<Map<String, dynamic>> addGrammarToDestination(
     String apiKey, {
     required String grammarId,
     required RenshuuDestination destination,
-  }) async {
-    final queryKey = destination.kind == RenshuuDestinationKind.schedule
-        ? 'sched_id'
-        : 'list_id';
-    final uri = Uri.parse('$_baseUrl/grammar/$grammarId').replace(
-      queryParameters: {
-        queryKey: destination.id,
-      },
-    );
-    final response = await _client.put(uri, headers: _headers(apiKey));
-    return _decodeResponse(response);
-  }
+  }) => _put(
+    apiKey,
+    '/grammar/$grammarId',
+    queryParameters: _destinationQueryParam(destination),
+  );
 
   static RenshuuApiUsage? parseApiUsage(Map<String, dynamic> json) {
     final raw = json['api_usage'];
