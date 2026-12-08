@@ -16,7 +16,7 @@ cp web/index_prod.html web/index.html
 # 3. Build for Web
 # Adjust --base-href if you are deploying to a custom domain or different path
 echo "sz Building Flutter Web App..."
-flutter build web --release --base-href "/lyrics_anki_app/"
+flutter build web --release --pwa-strategy=none --base-href "/lyrics_anki_app/"
 
 # 4. Restore the development index.html
 echo "pw Restoring development index.html..."

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:http/http.dart' as http;
+import 'package:lyrics_anki_app/app/bootstrap/firebase_initializer.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/song_metadata.dart';
 import 'package:retry/retry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -19,6 +20,8 @@ class SongMetadataService {
     required String title,
     required String artist,
   }) async {
+    await FirebaseInitializer.ensureAppCheckActivated();
+
     // 1. Fetch Video using AI Google Search
     // We treat the "normalization" and "YouTube ID fetch" as a single AI step.
     final model =

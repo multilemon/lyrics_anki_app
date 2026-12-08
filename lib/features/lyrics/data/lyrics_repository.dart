@@ -5,6 +5,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
+import 'package:lyrics_anki_app/app/bootstrap/firebase_initializer.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/datasources/lrclib_datasource.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/parsers/analysis_response_parser.dart';
@@ -72,6 +73,8 @@ class LyricsRepository implements ILyricsRepository {
     } on Object catch (_) {
       // Ignore cache check error
     }
+
+    await FirebaseInitializer.ensureAppCheckActivated();
 
     final systemInstruction = _buildSystemInstruction(language);
 
