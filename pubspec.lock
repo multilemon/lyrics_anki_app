@@ -261,10 +261,10 @@ packages:
     dependency: "direct main"
     description:
       name: firebase_ai
-      sha256: ac2105dc4fd48f4978006cf7b99477e51b36b4d53a84bce588a5817550368e43
+      sha256: "2116566d549faf0d1c7108722c1dc6b2d6e86f5b7c83f179f681844378f32040"
       url: "https://pub.dev"
     source: hosted
-    version: "3.15.0"
+    version: "4.0.0"
   firebase_analytics:
     dependency: "direct main"
     description:
