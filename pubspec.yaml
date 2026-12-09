@@ -7,7 +7,7 @@ environment:
   sdk: ">=3.10.0 <4.0.0"
 
 dependencies:
-  archive: ^4.0.7
+  archive: ^4.7.1
   file_saver: ^0.7.0
   firebase_ai: ^3.7.0
   firebase_analytics: ^12.6.1
