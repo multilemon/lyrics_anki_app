@@ -30,7 +30,7 @@ dependencies:
   retry: ^3.1.2
   riverpod_annotation: ^4.0.0
   shimmer: ^3.0.0
-  sqlite3: ^3.9.2
+  sqlite3: ^3.9.3
   talker_flutter: ^5.1.17
   talker_riverpod_logger: ^5.3.0
   url_launcher: ^6.3.2
