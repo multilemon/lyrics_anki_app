@@ -32,7 +32,7 @@ dependencies:
   shimmer: ^3.0.0
   sqlite3: ^3.9.2
   talker_flutter: ^5.1.17
-  talker_riverpod_logger: ^5.1.17
+  talker_riverpod_logger: ^5.3.0
   url_launcher: ^6.3.2
   web: ^1.1.1
 
