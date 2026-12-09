@@ -192,6 +192,21 @@ class QuotaExceededException implements Exception {
   String toString() => 'QuotaExceededException: daily quota exceeded';
 }
 
+class NotJapaneseLyricsException implements Exception {
+  const NotJapaneseLyricsException();
+
+  @override
+  String toString() =>
+      'NotJapaneseLyricsException: song is not primarily in Japanese';
+}
+
+class LyricsUnavailableException implements Exception {
+  const LyricsUnavailableException();
+
+  @override
+  String toString() => 'LyricsUnavailableException: lyrics not found';
+}
+
 class AnalysisResult {
   AnalysisResult({
     required this.vocabs,

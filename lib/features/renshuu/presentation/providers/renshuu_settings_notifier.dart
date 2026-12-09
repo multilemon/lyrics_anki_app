@@ -17,6 +17,13 @@ abstract class RenshuuSettingsState with _$RenshuuSettingsState {
   const RenshuuSettingsState._();
 
   bool get isConnected => apiKey != null && apiKey!.trim().isNotEmpty;
+
+  @override
+  String toString() {
+    final maskedKey = isConnected ? '[REDACTED]' : 'null';
+    return 'RenshuuSettingsState(apiKey: $maskedKey, '
+        'profileName: $profileName)';
+  }
 }
 
 @riverpod

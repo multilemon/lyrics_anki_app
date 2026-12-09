@@ -33,14 +33,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.4"
-  ankidroid_for_flutter:
-    dependency: "direct main"
-    description:
-      name: ankidroid_for_flutter
-      sha256: fd56fd269b5c4f1f6de740530bfccc8fbdeed0daeb622eb814740afe68454734
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
   ansicolor:
     dependency: transitive
     description:
@@ -726,7 +718,7 @@ packages:
     source: hosted
     version: "4.1.0"
   path:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: path
       sha256: "75cca69d1490965be98c73ceaea117e8a04dd21217b37b292c9ddbec0d955bc5"
@@ -734,7 +726,7 @@ packages:
     source: hosted
     version: "1.9.1"
   path_provider:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: path_provider
       sha256: a7f4874f987173da295a61c181b8ee71dab59b332a486b391babf26a1b884825

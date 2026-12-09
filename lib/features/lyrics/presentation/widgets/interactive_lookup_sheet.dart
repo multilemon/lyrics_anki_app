@@ -6,6 +6,7 @@ import 'package:lyrics_anki_app/core/services/tts_service.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/study_item.dart';
+import 'package:lyrics_anki_app/features/lyrics/presentation/utils/study_item_ui_extension.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/result_card.dart';
 import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 

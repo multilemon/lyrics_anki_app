@@ -7,6 +7,15 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
 
+String? _clampQueryParam(String? value, int maxLength) {
+  if (value == null) return null;
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  return trimmed.length <= maxLength
+      ? trimmed
+      : trimmed.substring(0, maxLength);
+}
+
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   return GoRouter(
@@ -21,9 +30,18 @@ GoRouter appRouter(Ref ref) {
             path: 'lyrics',
             name: 'lyrics',
             builder: (context, state) {
-              final title = state.uri.queryParameters['title'];
-              final artist = state.uri.queryParameters['artist'];
-              final language = state.uri.queryParameters['language'];
+              final title = _clampQueryParam(
+                state.uri.queryParameters['title'],
+                200,
+              );
+              final artist = _clampQueryParam(
+                state.uri.queryParameters['artist'],
+                200,
+              );
+              final language = _clampQueryParam(
+                state.uri.queryParameters['language'],
+                50,
+              );
               return LyricsPage(
                 title: title,
                 artist: artist,

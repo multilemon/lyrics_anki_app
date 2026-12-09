@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
 import 'package:lyrics_anki_app/features/anki/domain/models/anki_note.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 
 class AnkiCardFormatter {
   const AnkiCardFormatter();
+
+  static const HtmlEscape _htmlEscape = HtmlEscape();
 
   String buildDeckName({
     required String songTitle,
@@ -13,9 +17,11 @@ class AnkiCardFormatter {
   }) {
     final levelPrefix =
         includeLevelPrefix && userLevel != null && userLevel.isNotEmpty
-        ? '[$userLevel] '
+        ? '[${_sanitizeHeader(userLevel)}] '
         : '';
-    return 'HanaUta::$levelPrefix${songTitle.replaceAll(':', ' ')} - $artist';
+    final cleanTitle = _sanitizeHeader(songTitle.replaceAll(':', ' '));
+    final cleanArtist = _sanitizeHeader(artist);
+    return 'HanaUta::$levelPrefix$cleanTitle - $cleanArtist';
   }
 
   List<AnkiNote> formatNotes({
@@ -50,7 +56,7 @@ class AnkiCardFormatter {
           front: front,
           back: backBuffer.toString(),
           categoryTag: 'Vocab',
-          tags: ['Vocab', if (item.jlptV.isNotEmpty) item.jlptV],
+          tags: ['Vocab', if (item.jlptV.isNotEmpty) _sanitizeTag(item.jlptV)],
         ),
       );
     }
@@ -67,7 +73,10 @@ class AnkiCardFormatter {
           front: front,
           back: back,
           categoryTag: 'Grammar',
-          tags: ['Grammar', if (item.level.isNotEmpty) item.level],
+          tags: [
+            'Grammar',
+            if (item.level.isNotEmpty) _sanitizeTag(item.level),
+          ],
         ),
       );
     }
@@ -87,7 +96,7 @@ class AnkiCardFormatter {
           front: front,
           back: backBuffer.toString(),
           categoryTag: 'Kanji',
-          tags: ['Kanji', if (item.level.isNotEmpty) item.level],
+          tags: ['Kanji', if (item.level.isNotEmpty) _sanitizeTag(item.level)],
         ),
       );
     }
@@ -96,6 +105,19 @@ class AnkiCardFormatter {
   }
 
   String _escape(String input) {
-    return input.replaceAll('\t', ' ').replaceAll('\n', '<br>');
+    return _htmlEscape
+        .convert(input)
+        .replaceAll('\r\n', '<br>')
+        .replaceAll('\r', '<br>')
+        .replaceAll('\n', '<br>')
+        .replaceAll('\t', ' ');
+  }
+
+  String _sanitizeHeader(String input) {
+    return input.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
+  }
+
+  String _sanitizeTag(String input) {
+    return input.replaceAll(RegExp(r'\s+'), '_');
   }
 }

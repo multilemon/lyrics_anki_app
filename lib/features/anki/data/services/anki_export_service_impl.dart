@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'package:lyrics_anki_app/features/anki/data/services/anki_database_service.dart';
 import 'package:lyrics_anki_app/features/anki/data/services/anki_package_service.dart';
 import 'package:lyrics_anki_app/features/anki/domain/services/anki_card_formatter.dart';
+import 'package:lyrics_anki_app/features/anki/domain/services/i_anki_export_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
-import 'package:lyrics_anki_app/features/lyrics/domain/services/i_anki_export_service.dart';
 
 class AnkiExportServiceImpl implements IAnkiExportService {
   AnkiExportServiceImpl({

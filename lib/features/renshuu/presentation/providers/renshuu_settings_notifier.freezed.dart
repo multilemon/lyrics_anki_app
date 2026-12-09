@@ -37,11 +37,6 @@ int get hashCode {
   return Object.hash(runtimeType,_this.apiKey,_this.profileName);
 }
 
-@override
-String toString() {
-  final _this = this as RenshuuSettingsState;
-  return 'RenshuuSettingsState(apiKey: ${_this.apiKey}, profileName: ${_this.profileName})';
-}
 
 
 }
@@ -238,10 +233,6 @@ int get hashCode {
     return Object.hash(runtimeType,apiKey,profileName);
 }
 
-@override
-String toString() {
-    return 'RenshuuSettingsState(apiKey: $apiKey, profileName: $profileName)';
-}
 
 
 }

@@ -113,9 +113,13 @@ class LyricsNotifier extends _$LyricsNotifier {
         reason = 'Server Overloaded (503)';
       } else if (e is QuotaExceededException) {
         reason = 'Daily Quota Exceeded';
+      } else if (e is NotJapaneseLyricsException) {
+        reason = 'Song is not primarily Japanese';
+      } else if (e is LyricsUnavailableException) {
+        reason = 'Lyrics unavailable';
       }
 
-      talker.error('✗ "$title" by "$artist" — $reason');
+      talker.error('✗ "$title" by "$artist" — $reason', e, st);
 
       state = AsyncValue.error(e, st);
       return null;

@@ -5,6 +5,7 @@ import 'package:lyrics_anki_app/core/services/analytics_service.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/services/lyrics_match_engine.dart';
+import 'package:lyrics_anki_app/features/lyrics/presentation/utils/study_item_ui_extension.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/widgets/interactive_lookup_sheet.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/providers/jlpt_level_notifier.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';

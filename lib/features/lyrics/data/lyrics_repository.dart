@@ -1,32 +1,32 @@
 import 'dart:async';
 
 import 'package:firebase_ai/firebase_ai.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:http/http.dart' as http;
-import 'package:lyrics_anki_app/app/bootstrap/firebase_initializer.dart';
+import 'package:lyrics_anki_app/core/services/ai/ai_content_client.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
+import 'package:lyrics_anki_app/core/services/logger_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/datasources/lrclib_datasource.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/parsers/analysis_response_parser.dart';
 import 'package:lyrics_anki_app/features/lyrics/data/services/song_metadata_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/repositories/i_lyrics_repository.dart';
-import 'package:retry/retry.dart';
 
 class LyricsRepository implements ILyricsRepository {
   LyricsRepository(
     this._box,
     this._metadataService, {
+    AiContentClient aiClient = const FirebaseAiContentClient(),
     AnalyticsService? analyticsService,
     LrclibDataSource? lrclibDataSource,
     AnalysisResponseParser parser = const AnalysisResponseParser(),
-  }) : _analytics = analyticsService,
+  }) : _aiClient = aiClient,
+       _analytics = analyticsService,
        _lrclib = lrclibDataSource ?? LrclibDataSource(),
        _parser = parser;
 
   final Box<HistoryItem>? _box;
   final SongMetadataService _metadataService;
+  final AiContentClient _aiClient;
   final AnalyticsService? _analytics;
   final LrclibDataSource _lrclib;
   final AnalysisResponseParser _parser;
@@ -74,24 +74,7 @@ class LyricsRepository implements ILyricsRepository {
       // Ignore cache check error
     }
 
-    await FirebaseInitializer.ensureAppCheckActivated();
-
     final systemInstruction = _buildSystemInstruction(language);
-
-    final model =
-        FirebaseAI.googleAI(
-          appCheck: FirebaseAppCheck.instance,
-        ).generativeModel(
-          model: 'gemini-2.5-flash', // Use faster model for English/Japanese
-          generationConfig: GenerationConfig(
-            candidateCount: 1,
-            temperature: 0,
-            topP: 0.95,
-            topK: 1,
-            responseMimeType: 'application/json',
-          ),
-          systemInstruction: Content.system(systemInstruction),
-        );
 
     // Priority: Fetch Official Metadata & Video ID from iTunes/YouTube
     String? refinedYoutubeId;
@@ -102,13 +85,15 @@ class LyricsRepository implements ILyricsRepository {
         title: title,
         artist: artist,
       );
-      debugPrint('[LRCLIB] metadata: $metadata');
+      talker.debug(
+        '[Metadata] resolved: ${metadata.title} - ${metadata.artist}',
+      );
 
       officialTitle = metadata.title;
       officialArtist = metadata.artist;
       refinedYoutubeId = metadata.youtubeId;
-    } on Exception catch (_) {
-      // Ignore metadata fetch error
+    } on Object catch (e) {
+      talker.debug('[Metadata] lookup skipped: $e');
     }
 
     // Use custom lyrics if provided, otherwise fetch from LRCLIB
@@ -139,23 +124,31 @@ class LyricsRepository implements ILyricsRepository {
       isComplete: false,
     );
 
+    const maxMetaLength = 200;
+    const maxLyricsLength = 15000;
+    final safeTitle = title.length <= maxMetaLength
+        ? title
+        : title.substring(0, maxMetaLength);
+    final safeArtist = artist.length <= maxMetaLength
+        ? artist
+        : artist.substring(0, maxMetaLength);
+    final safeLyrics = lyricsToAnalyze.length <= maxLyricsLength
+        ? lyricsToAnalyze
+        : lyricsToAnalyze.substring(0, maxLyricsLength);
+
     final prompt = StringBuffer()
-      ..writeln('"$title" by "$artist" [$language]')
+      ..writeln('"$safeTitle" by "$safeArtist" [$language]')
       ..writeln('LYRICS:')
-      ..writeln(lyricsToAnalyze);
+      ..writeln(safeLyrics);
 
     try {
-      final content = [Content.text(prompt.toString())];
-
       final stopwatch = Stopwatch()..start();
-      final response = await retry(
-        () => model.generateContent(content),
-        retryIf: (e) => e is FirebaseAIException || e is http.ClientException,
-        maxAttempts: 3,
+      final text = await _aiClient.generateText(
+        prompt: prompt.toString(),
+        systemInstruction: systemInstruction,
+        responseMimeType: 'application/json',
       );
       stopwatch.stop();
-
-      final text = response.text;
 
       if (text == null) {
         // Return empty result, or we could throw
@@ -179,9 +172,7 @@ class LyricsRepository implements ILyricsRepository {
 
       // Check for language error *before* parsing full structure
       if (cleanText.contains('"error"') && cleanText.contains('NOT_JAPANESE')) {
-        throw Exception(
-          'This song does not appear to be primarily in Japanese.',
-        );
+        throw const NotJapaneseLyricsException();
       }
 
       if (cleanText.contains('"error"') && cleanText.contains('NOT_FOUND')) {
@@ -302,7 +293,9 @@ class LyricsRepository implements ILyricsRepository {
           }
         } on Object catch (e) {
           // If a specific item is corrupted, log and skip it
-          debugPrint('Failed to deserialize history item at index $i: $e');
+          talker.warning(
+            'Failed to deserialize history item at index $i: $e',
+          );
           try {
             // Delete corrupt item from disk to clean up the DB
             box.deleteAt(i);
@@ -311,7 +304,7 @@ class LyricsRepository implements ILyricsRepository {
       }
       return items;
     } on Object catch (e) {
-      debugPrint('Failed to load history: $e');
+      talker.warning('Failed to load history: $e');
       return [];
     }
   }

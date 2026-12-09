@@ -8,23 +8,18 @@ import 'package:lyrics_anki_app/core/constants/supported_languages.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/core/theme/app_text_styles.dart';
 import 'package:lyrics_anki_app/core/widgets/animated_reveal_text.dart';
-import 'package:lyrics_anki_app/core/widgets/difficulty_badge.dart';
 import 'package:lyrics_anki_app/core/widgets/neural_background.dart';
 import 'package:lyrics_anki_app/core/widgets/neural_pulse_button.dart';
-import 'package:lyrics_anki_app/features/home/presentation/providers/history_notifier.dart';
 import 'package:lyrics_anki_app/features/home/presentation/providers/home_form_signal_provider.dart';
+import 'package:lyrics_anki_app/features/home/presentation/widgets/home_history_sliver.dart';
 import 'package:lyrics_anki_app/features/home/presentation/widgets/language_search_dialog.dart';
-import 'package:lyrics_anki_app/features/home/presentation/widgets/song_suggestion_card.dart';
-import 'package:lyrics_anki_app/features/home/presentation/widgets/storage_warning_banner.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
-import 'package:lyrics_anki_app/features/lyrics/domain/repositories/i_lyrics_repository.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/lyrics_notifier.dart';
 import 'package:lyrics_anki_app/features/lyrics/presentation/providers/paste_lyrics_provider.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/providers/target_language_notifier.dart';
 import 'package:lyrics_anki_app/features/settings/presentation/widgets/settings_bottom_sheet.dart';
 import 'package:lyrics_anki_app/features/srs/presentation/widgets/srs_dashboard.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
-import 'package:shimmer/shimmer.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -493,226 +488,11 @@ class _HomePageState extends ConsumerState<HomePage>
                   const SliverToBoxAdapter(child: SizedBox(height: 56)),
 
                   // ─── History Section ───────────────────────────────────────
-                  // SliverFadeTransition applies the section3 opacity to the
-                  // entire Consumer subtree (which returns sliver widgets).
                   SliverFadeTransition(
                     opacity: _section3,
-                    sliver: Consumer(
-                      builder: (context, ref, child) {
-                        final historyAsync = ref.watch(historyProvider);
-                        return historyAsync.when(
-                          data: (items) {
-                            if (items.isEmpty) {
-                              // ─── Empty State: Song Suggestions ───
-                              return SliverToBoxAdapter(
-                                child: SongSuggestionCard(
-                                  onSuggestionTap: _handleSuggestionTap,
-                                ),
-                              );
-                            }
-
-                            // ─── Has History: Show header + list ───
-                            return SliverMainAxisGroup(
-                              slivers: [
-                                // Section title
-                                SliverToBoxAdapter(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          l10n.recentAnalysisTitle,
-                                          style: theme.textTheme.headlineSmall
-                                              ?.copyWith(
-                                                fontFamily: 'Serif',
-                                                color: AppColors.textSecondary,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-
-                                // Storage warning (if applicable)
-                                SliverToBoxAdapter(
-                                  child: Consumer(
-                                    builder: (context, ref, _) {
-                                      final repo = ref.watch(
-                                        historyRepositoryProvider,
-                                      );
-                                      if (!repo.isReady) {
-                                        return const StorageWarningBanner();
-                                      }
-                                      return const SizedBox.shrink();
-                                    },
-                                  ),
-                                ),
-
-                                const SliverToBoxAdapter(
-                                  child: SizedBox(height: 16),
-                                ),
-
-                                // History list — items slide in from the right.
-                                SliverList(
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, index) {
-                                      final item = items[index];
-                                      final artist = item.artist.isNotEmpty
-                                          ? item.artist
-                                          : l10n.unknownArtist;
-                                      return TweenAnimationBuilder<double>(
-                                        tween: Tween(begin: 0, end: 1),
-                                        duration: Duration(
-                                          milliseconds: 350 + index * 90,
-                                        ),
-                                        curve: Curves.easeOutCubic,
-                                        builder: (context, value, child) {
-                                          return Opacity(
-                                            opacity: value.clamp(0.0, 1.0),
-                                            child: Transform.translate(
-                                              offset: Offset(
-                                                22 * (1 - value),
-                                                0,
-                                              ),
-                                              child: child,
-                                            ),
-                                          );
-                                        },
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 24,
-                                            vertical: 8,
-                                          ),
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: AppColors.sakura
-                                                      .withValues(
-                                                        alpha: 0.06,
-                                                      ),
-                                                  blurRadius: 10,
-                                                  offset: const Offset(0, 4),
-                                                ),
-                                              ],
-                                            ),
-                                            child: Material(
-                                              color: AppColors.surface,
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                              clipBehavior: Clip.antiAlias,
-                                              child: ListTile(
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 24,
-                                                      vertical: 12,
-                                                    ),
-                                                hoverColor: AppColors.sakura
-                                                    .withValues(alpha: 0.1),
-                                                splashColor: AppColors.sakura
-                                                    .withValues(alpha: 0.15),
-                                                title: Text(
-                                                  item.songTitle,
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodyLarge
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                ),
-                                                subtitle: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    const SizedBox(height: 4),
-                                                    Text(
-                                                      '$artist · '
-                                                      '${item.targetLanguage}',
-                                                      style: theme
-                                                          .textTheme
-                                                          .bodyMedium
-                                                          ?.copyWith(
-                                                            color: AppColors
-                                                                .sakura,
-                                                          ),
-                                                    ),
-                                                    if (item
-                                                            .vocabs
-                                                            .isNotEmpty ||
-                                                        item
-                                                            .kanji
-                                                            .isNotEmpty) ...[
-                                                      const SizedBox(
-                                                        height: 6,
-                                                      ),
-                                                      DifficultyBadge(
-                                                        difficulty:
-                                                            item.difficulty,
-                                                        compact: true,
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                                trailing: const Icon(
-                                                  Icons
-                                                      .arrow_forward_ios_rounded,
-                                                  size: 16,
-                                                  color: AppColors.sakura,
-                                                ),
-                                                onTap: () =>
-                                                    _onHistoryItemTap(item),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    childCount: items.length,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                          loading: () => SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              child: Shimmer.fromColors(
-                                baseColor: AppColors.surfaceLight,
-                                highlightColor: AppColors.surface,
-                                child: Column(
-                                  children: List.generate(
-                                    3,
-                                    (index) => Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 8,
-                                      ),
-                                      child: Container(
-                                        height: 80,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.surfaceLight,
-                                          borderRadius: BorderRadius.circular(
-                                            15,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          error: (e, s) => SliverToBoxAdapter(
-                            child: Text('Error: $e'),
-                          ),
-                        );
-                      },
+                    sliver: HomeHistorySliver(
+                      onSuggestionTap: _handleSuggestionTap,
+                      onHistoryItemTap: _onHistoryItemTap,
                     ),
                   ),
 

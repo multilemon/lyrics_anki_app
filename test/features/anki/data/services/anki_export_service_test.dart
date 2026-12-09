@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lyrics_anki_app/features/lyrics/data/services/anki_export_service_impl.dart';
+import 'package:lyrics_anki_app/features/anki/data/services/anki_export_service_impl.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
 
 void main() {
@@ -48,20 +48,17 @@ void main() {
         vocabs: vocabs,
         songTitle: 'S',
         artist: 'A',
-        userLevel: 'N5', // User meets level, so no furigana in front
+        userLevel: 'N5',
       );
 
       final lines = result.split('\n');
-      // Skip headers (3 lines) and empty last line
       final vocabLine = lines.firstWhere((l) => l.contains('[Vocab]'));
 
       final parts = vocabLine.split('\t');
       expect(parts.length, 3);
 
-      // Front: '<b>Word</b>' (escaped)
       expect(parts[0], '<b>猫</b>');
 
-      // Back: Reading, Meaning, JLPT, Context, Note
       final back = parts[1];
       expect(back, contains('ねこ<br>'));
       expect(back, contains('Cat<br>'));
@@ -90,7 +87,7 @@ void main() {
           vocabs: vocabs,
           songTitle: 'S',
           artist: 'A',
-          userLevel: 'N5', // N3 > N5, so show reading
+          userLevel: 'N5',
         );
 
         final vocabLine = result
@@ -98,7 +95,6 @@ void main() {
             .firstWhere((l) => l.contains('[Vocab]'));
         final parts = vocabLine.split('\t');
 
-        // Front should have reading in small tag next to word
         expect(parts[0], '<b>難しい</b> <small>むずかしい</small>');
       },
     );

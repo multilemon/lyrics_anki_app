@@ -1,45 +1,48 @@
 import 'dart:convert';
 
-import 'package:firebase_ai/firebase_ai.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:http/http.dart' as http;
-import 'package:lyrics_anki_app/app/bootstrap/firebase_initializer.dart';
+import 'package:lyrics_anki_app/core/services/ai/ai_content_client.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/song_metadata.dart';
-import 'package:retry/retry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'song_metadata_service.g.dart';
 
 @Riverpod(keepAlive: true)
 SongMetadataService songMetadataService(Ref ref) {
-  return SongMetadataService();
+  return SongMetadataService(aiClient: ref.watch(aiContentClientProvider));
 }
 
 class SongMetadataService {
+  SongMetadataService({
+    AiContentClient aiClient = const FirebaseAiContentClient(),
+  }) : _aiClient = aiClient;
+
+  static const int _maxInputLength = 200;
+
+  final AiContentClient _aiClient;
+
+  static String _sanitizePromptField(String raw) {
+    final cleaned = raw
+        .replaceAll(RegExp(r'[\x00-\x1F\x7F"]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.length <= _maxInputLength
+        ? cleaned
+        : cleaned.substring(0, _maxInputLength);
+  }
+
   Future<SongMetadata> fetchMetadata({
     required String title,
     required String artist,
   }) async {
-    await FirebaseInitializer.ensureAppCheckActivated();
-
-    // 1. Fetch Video using AI Google Search
-    // We treat the "normalization" and "YouTube ID fetch" as a single AI step.
-    final model =
-        FirebaseAI.googleAI(
-          appCheck: FirebaseAppCheck.instance,
-        ).generativeModel(
-          model: 'gemini-2.5-flash',
-          tools: [Tool.googleSearch()],
-          generationConfig: GenerationConfig(
-            temperature: 0,
-          ),
-        );
+    final safeTitle = _sanitizePromptField(title);
+    final safeArtist = _sanitizePromptField(artist);
 
     final prompt =
         'Identify the exact official song title and artist for '
-        '"$title" by "$artist", and find its official YouTube music video. '
-        'Return JSON: {"title":"Exact Song Title (without any tags like MV, '
-        'Official, Audio, brackets, etc.)", "artist":"Exact Artist Name", '
+        '"$safeTitle" by "$safeArtist", and find its official YouTube music '
+        'video. Return JSON: {"title":"Exact Song Title (without any tags '
+        'like MV, Official, Audio, brackets, etc.)", '
+        '"artist":"Exact Artist Name", '
         '"youtube_url":"https://www.youtube.com/watch?v=ID"}. '
         'CRITICAL FOR ARTIST NAME: If the artist uses an English/Romaji '
         'stage name on international platforms (like Spotify/Apple Music), '
@@ -48,46 +51,61 @@ class SongMetadataService {
         'If no video is found, still return the cleaned title and artist '
         'with an empty youtube_url.';
 
-    final content = [Content.text(prompt)];
-    final response = await retry(
-      () => model.generateContent(content),
-      retryIf: (e) => e is FirebaseAIException || e is http.ClientException,
-      maxAttempts: 3,
+    final text = await _aiClient.generateText(
+      prompt: prompt,
+      enableGoogleSearch: true,
     );
-    final text = response.text;
 
     if (text == null) {
-      throw Exception('AI returned null response');
+      throw const FormatException('AI returned null metadata response');
     }
 
-    // Cleanup optional markdown wrappers from AI
     final cleanJson = text
         .replaceAll('```json', '')
         .replaceAll('```', '')
         .trim();
 
-    final json = jsonDecode(cleanJson) as Map<String, dynamic>;
-    final youtubeUrl = json['youtube_url']?.toString() ?? '';
-    final youtubeId = _extractYoutubeId(youtubeUrl) ?? '';
+    final decoded = jsonDecode(cleanJson);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Expected JSON object for song metadata');
+    }
+
+    final youtubeUrl = decoded['youtube_url']?.toString() ?? '';
+    final youtubeId = extractYoutubeId(youtubeUrl) ?? '';
 
     return SongMetadata(
-      title: json['title']?.toString() ?? title,
-      artist: json['artist']?.toString() ?? artist,
+      title: decoded['title']?.toString() ?? safeTitle,
+      artist: decoded['artist']?.toString() ?? safeArtist,
       youtubeId: youtubeId,
     );
   }
 
-  String? _extractYoutubeId(String url) {
+  static final RegExp _youtubeIdPattern = RegExp(r'^[A-Za-z0-9_-]{11}$');
+  static const Set<String> _youtubeHosts = {
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+  };
+
+  /// Extracts and validates an 11-character YouTube video ID from [url].
+  static String? extractYoutubeId(String url) {
     if (url.isEmpty) return null;
     final uri = Uri.tryParse(url);
-    if (uri == null) return null;
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return null;
+    }
 
-    if (uri.host.contains('youtube.com')) {
-      return uri.queryParameters['v'];
+    final host = uri.host.toLowerCase();
+    String? candidate;
+    if (_youtubeHosts.contains(host)) {
+      candidate = uri.queryParameters['v'];
+    } else if (host == 'youtu.be' && uri.pathSegments.isNotEmpty) {
+      candidate = uri.pathSegments.first;
     }
-    if (uri.host.contains('youtu.be')) {
-      return uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+
+    if (candidate == null || !_youtubeIdPattern.hasMatch(candidate)) {
+      return null;
     }
-    return null;
+    return candidate;
   }
 }

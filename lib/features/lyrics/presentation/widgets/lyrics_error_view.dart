@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,48 @@ class LyricsErrorView extends ConsumerWidget {
   });
 
   final Object error;
+
+  static const String genericReleaseErrorMessage =
+      'Something went wrong while analyzing this song.\n'
+      'Please try again.';
+
+  /// Resolves a safe user-facing error body without leaking internal SDK
+  /// exception messages in release builds.
+  static String resolveDisplayMessage(
+    Object error, {
+    bool isRelease = kReleaseMode,
+  }) {
+    if (error is NotJapaneseLyricsException) {
+      return 'This song does not appear to be primarily in Japanese.';
+    }
+    if (error is LyricsUnavailableException) {
+      return 'Could not find lyrics for this song.\n'
+          'You can paste your own lyrics instead!';
+    }
+    if (error is FormatException) {
+      return 'Sometimes AI makes a mistake.\n'
+          'Please try again.';
+    }
+
+    final errorMsg = error.toString();
+    if (errorMsg.contains('not appear to be primarily in Japanese')) {
+      return 'This song does not appear to be primarily in Japanese.';
+    }
+    if (errorMsg.contains('LYRICS_NOT_FOUND')) {
+      return 'Could not find lyrics for this song.\n'
+          'You can paste your own lyrics instead!';
+    }
+    if (errorMsg.contains('JSON Parse Error') ||
+        errorMsg.contains('FormatException')) {
+      return 'Sometimes AI makes a mistake.\n'
+          'Please try again.';
+    }
+
+    if (isRelease) {
+      return genericReleaseErrorMessage;
+    }
+    return errorMsg.replaceAll('Exception: ', '');
+  }
 
   void _goBack(BuildContext context, WidgetRef ref, {bool clearForm = false}) {
     if (clearForm) {
@@ -265,15 +308,13 @@ class LyricsErrorView extends ConsumerWidget {
 
     // General Error Handling
     final errorMsg = e.toString();
-    final isNotJapanese = errorMsg.contains(
-      'not appear to be primarily in Japanese',
-    );
-    final isJsonError =
-        errorMsg.contains('JSON Parse Error') ||
-        errorMsg.contains('FormatException');
-    final isLyricsNotFound = errorMsg.contains(
-      'LYRICS_NOT_FOUND',
-    );
+    final isNotJapanese =
+        e is NotJapaneseLyricsException ||
+        errorMsg.contains('not appear to be primarily in Japanese');
+    final isLyricsNotFound =
+        e is LyricsUnavailableException ||
+        errorMsg.contains('LYRICS_NOT_FOUND');
+    final displayMessage = resolveDisplayMessage(e);
 
     return Center(
       child: SingleChildScrollView(
@@ -305,16 +346,7 @@ class LyricsErrorView extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              isJsonError
-                  ? 'Sometimes AI makes a mistake.\n'
-                        'Please try again.'
-                  : isLyricsNotFound
-                  ? 'Could not find lyrics for this song.\n'
-                        'You can paste your own lyrics instead!'
-                  : errorMsg.replaceAll(
-                      'Exception: ',
-                      '',
-                    ),
+              displayMessage,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
             ),

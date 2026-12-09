@@ -1,21 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:lyrics_anki_app/core/services/logger_service.dart';
 import 'package:retry/retry.dart';
 
 class LrclibDataSource {
-  LrclibDataSource({http.Client? client}) : _client = client ?? http.Client();
+  LrclibDataSource({
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client(),
+       _timeout = timeout;
 
   final http.Client _client;
+  final Duration _timeout;
 
   Future<String?> fetchLyrics({
     required String trackName,
     required String artistName,
   }) async {
-    debugPrint('[LRCLIB] trackName: $trackName');
-    debugPrint('[LRCLIB] artistName: $artistName');
+    talker.debug('[LRCLIB] lookup: $trackName - $artistName');
 
     final precise = await _search({
       'track_name': trackName,
@@ -29,36 +33,34 @@ class LrclibDataSource {
   Future<String?> _search(Map<String, String> queryParams) async {
     try {
       final uri = Uri.https('lrclib.net', '/api/search', queryParams);
-      debugPrint('[LRCLIB] Request: $uri');
 
       final response = await retry(
-        () => _client.get(uri),
+        () => _client.get(uri).timeout(_timeout),
         retryIf: (e) => e is http.ClientException || e is TimeoutException,
         maxAttempts: 3,
       );
 
       if (response.statusCode == 200) {
-        final list = jsonDecode(response.body) as List<dynamic>;
-        if (list.isEmpty) return null;
+        final decoded = jsonDecode(response.body);
+        if (decoded is! List<dynamic> || decoded.isEmpty) return null;
 
-        final match =
-            list.firstWhere(
-                  (e) => (e as Map<String, dynamic>)['instrumental'] == false,
-                  orElse: () => list.first,
-                )
-                as Map<String, dynamic>;
+        final maps = decoded.whereType<Map<String, dynamic>>().toList();
+        if (maps.isEmpty) return null;
+
+        final match = maps.firstWhere(
+          (e) => e['instrumental'] == false,
+          orElse: () => maps.first,
+        );
 
         final plainLyrics = match['plainLyrics'] as String?;
         final syncedLyrics = match['syncedLyrics'] as String?;
         return (syncedLyrics?.isNotEmpty ?? false) ? syncedLyrics : plainLyrics;
       }
 
-      debugPrint(
-        '[LRCLIB] Error Response: ${response.statusCode} - ${response.body}',
-      );
+      talker.debug('[LRCLIB] HTTP ${response.statusCode}');
       return null;
-    } on Exception catch (e) {
-      debugPrint('[LRCLIB] Request Failed: $e');
+    } on Object catch (e) {
+      talker.debug('[LRCLIB] Request failed: $e');
       return null;
     }
   }

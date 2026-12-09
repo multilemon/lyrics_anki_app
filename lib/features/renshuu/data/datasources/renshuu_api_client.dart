@@ -6,11 +6,16 @@ import 'package:lyrics_anki_app/features/renshuu/domain/entities/renshuu_profile
 import 'package:lyrics_anki_app/features/renshuu/domain/exceptions/renshuu_exception.dart';
 
 class RenshuuApiClient {
-  RenshuuApiClient({http.Client? client}) : _client = client ?? http.Client();
+  RenshuuApiClient({
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client(),
+       _timeout = timeout;
 
   static const _baseUrl = 'https://api.renshuu.org/v1';
 
   final http.Client _client;
+  final Duration _timeout;
 
   Map<String, String> _headers(String apiKey) => {
     'Authorization': 'Bearer ${apiKey.trim()}',
@@ -32,7 +37,9 @@ class RenshuuApiClient {
     final uri = Uri.parse('$_baseUrl$path').replace(
       queryParameters: queryParameters,
     );
-    final response = await _client.get(uri, headers: _headers(apiKey));
+    final response = await _client
+        .get(uri, headers: _headers(apiKey))
+        .timeout(_timeout);
     return _decodeResponse(response);
   }
 
@@ -44,7 +51,9 @@ class RenshuuApiClient {
     final uri = Uri.parse('$_baseUrl$path').replace(
       queryParameters: queryParameters,
     );
-    final response = await _client.put(uri, headers: _headers(apiKey));
+    final response = await _client
+        .put(uri, headers: _headers(apiKey))
+        .timeout(_timeout);
     return _decodeResponse(response);
   }
 
@@ -76,7 +85,7 @@ class RenshuuApiClient {
     required RenshuuDestination destination,
   }) => _put(
     apiKey,
-    '/word/$wordId',
+    '/word/${Uri.encodeComponent(wordId)}',
     queryParameters: _destinationQueryParam(destination),
   );
 
@@ -99,7 +108,7 @@ class RenshuuApiClient {
     required RenshuuDestination destination,
   }) => _put(
     apiKey,
-    '/grammar/$grammarId',
+    '/grammar/${Uri.encodeComponent(grammarId)}',
     queryParameters: _destinationQueryParam(destination),
   );
 

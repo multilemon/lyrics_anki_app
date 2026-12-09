@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/services/analytics_service.dart';
 import 'package:lyrics_anki_app/core/theme/app_colors.dart';
 import 'package:lyrics_anki_app/core/utils/jlpt_utils.dart';
+import 'package:lyrics_anki_app/features/anki/domain/services/i_anki_export_service.dart';
 import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
-import 'package:lyrics_anki_app/features/lyrics/domain/services/i_anki_export_service.dart';
 import 'package:lyrics_anki_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:lyrics_anki_app/l10n/l10n.dart';
 

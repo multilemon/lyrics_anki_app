@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:file_saver/file_saver.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lyrics_anki_app/core/providers/hive_provider.dart';
-import 'package:lyrics_anki_app/features/lyrics/domain/entities/lyrics.dart';
-import 'package:lyrics_anki_app/features/srs/domain/entities/srs_card.dart';
+import 'package:lyrics_anki_app/core/services/backup/backup_codec.dart';
 import 'package:lyrics_anki_app/features/srs/domain/repositories/srs_repository.dart';
 import 'package:web/web.dart' as web;
 
@@ -39,18 +38,13 @@ class BackupService {
         }
       }
 
-      final srsList = <Map<String, dynamic>>[];
-      final allCards = srsRepo.getAllCards();
-      for (final card in allCards) {
-        srsList.add(card.toJson());
-      }
+      final srsList = [
+        for (final card in srsRepo.getAllCards()) card.toJson(),
+      ];
 
-      final settingsMap = <String, dynamic>{};
-      if (settingsBox != null) {
-        for (final key in settingsBox.keys) {
-          settingsMap[key.toString()] = settingsBox.get(key);
-        }
-      }
+      final settingsMap = settingsBox != null
+          ? BackupCodec.filterExportableSettings(settingsBox.toMap())
+          : <String, dynamic>{};
 
       final backupData = {
         'version': 1,
@@ -78,7 +72,7 @@ class BackupService {
           ),
         );
       }
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -97,75 +91,30 @@ class BackupService {
         return; // User cancelled
       }
 
-      final decoded = jsonDecode(jsonString);
-      if (decoded is! Map<String, dynamic> || !decoded.containsKey('version')) {
-        throw const FormatException('Invalid backup file structure.');
-      }
+      // Parse & validate all sections in memory BEFORE mutating local boxes.
+      final parsed = BackupCodec.parseAndValidate(jsonString);
 
       final historyBox = ref.read(historyBoxProvider);
       final settingsBox = ref.read(settingsBoxProvider);
       final srsRepo = ref.read(srsRepositoryProvider);
 
-      if (decoded.containsKey('history')) {
-        final historyList = decoded['history'] as List<dynamic>;
-        if (historyBox != null) {
-          await historyBox.clear();
-          for (final raw in historyList) {
-            if (raw is Map<String, dynamic>) {
-              final item = HistoryItem(
-                songTitle: raw['songTitle'] as String? ?? '',
-                artist: raw['artist'] as String? ?? '',
-                lyricsSnippet: raw['lyricsSnippet'] as String? ?? '',
-                analyzedAt:
-                    DateTime.tryParse(
-                      raw['analyzedAt'] as String? ?? '',
-                    ) ??
-                    DateTime.now(),
-                tags:
-                    (raw['tags'] as List<dynamic>?)?.cast<String>() ?? const [],
-                targetLanguage: raw['targetLanguage'] as String? ?? 'English',
-              );
-              item.vocabs =
-                  (raw['vocabs'] as List<dynamic>?)
-                      ?.map((e) => Vocab.fromJson(e as Map<String, dynamic>))
-                      .toList() ??
-                  [];
-              item.grammar =
-                  (raw['grammar'] as List<dynamic>?)
-                      ?.map((e) => Grammar.fromJson(e as Map<String, dynamic>))
-                      .toList() ??
-                  [];
-              item.kanji =
-                  (raw['kanji'] as List<dynamic>?)
-                      ?.map((e) => Kanji.fromJson(e as Map<String, dynamic>))
-                      .toList() ??
-                  [];
-              item.youtubeId = raw['youtubeId'] as String?;
-              item.lyrics = raw['lyrics'] as String?;
-              await historyBox.add(item);
-            }
-          }
+      if (parsed.hasHistoryKey && historyBox != null) {
+        await historyBox.clear();
+        for (final item in parsed.history) {
+          await historyBox.add(item);
         }
       }
 
-      if (decoded.containsKey('srsCards')) {
-        final srsList = decoded['srsCards'] as List<dynamic>;
+      if (parsed.hasSrsCardsKey) {
         await srsRepo.clearAll();
-        for (final raw in srsList) {
-          if (raw is Map<String, dynamic>) {
-            final card = SrsCard.fromJson(raw);
-            await srsRepo.saveCard(card);
-          }
+        for (final card in parsed.srsCards) {
+          await srsRepo.saveCard(card);
         }
       }
 
-      if (decoded.containsKey('settings')) {
-        final settingsMap = decoded['settings'] as Map<String, dynamic>;
-        if (settingsBox != null) {
-          await settingsBox.clear();
-          for (final entry in settingsMap.entries) {
-            await settingsBox.put(entry.key, entry.value);
-          }
+      if (settingsBox != null) {
+        for (final entry in parsed.settings.entries) {
+          await settingsBox.put(entry.key, entry.value);
         }
       }
 
@@ -179,11 +128,22 @@ class BackupService {
           ),
         );
       }
-    } on Exception catch (e) {
+    } on FormatException catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to import backup: $e'),
+            content: Text('Failed to import backup: ${e.message}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Failed to import backup: invalid or unreadable file.',
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -193,9 +153,9 @@ class BackupService {
 
   static Future<String?> _pickAndReadJsonFile() async {
     final completer = Completer<String?>();
-    final input = web.document.createElement('input') as web.HTMLInputElement;
-    input.type = 'file';
-    input.accept = '.json';
+    final input = web.document.createElement('input') as web.HTMLInputElement
+      ..type = 'file'
+      ..accept = '.json';
 
     input.onChange.listen((event) {
       final files = input.files;
@@ -208,8 +168,13 @@ class BackupService {
         completer.complete(null);
         return;
       }
-      final reader = web.FileReader();
-      reader.readAsText(file);
+      if (file.size > BackupCodec.maxBackupBytes) {
+        completer.completeError(
+          const FormatException('Backup file exceeds maximum size of 10 MB.'),
+        );
+        return;
+      }
+      final reader = web.FileReader()..readAsText(file);
       reader.onLoadEnd.listen((_) {
         completer.complete(reader.result.toString());
       });

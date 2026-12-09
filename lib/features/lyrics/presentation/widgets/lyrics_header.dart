@@ -134,14 +134,19 @@ class _DifficultySection extends StatelessWidget {
 class _YouTubeButton extends StatelessWidget {
   const _YouTubeButton({required this.youtubeId});
 
+  static final RegExp _youtubeIdPattern = RegExp(r'^[A-Za-z0-9_-]{11}$');
+
   final String youtubeId;
 
   @override
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: () async {
-        final url = Uri.parse(
-          'https://www.youtube.com/watch?v=$youtubeId',
+        if (!_youtubeIdPattern.hasMatch(youtubeId)) return;
+        final url = Uri.https(
+          'www.youtube.com',
+          '/watch',
+          {'v': youtubeId},
         );
         if (await canLaunchUrl(url)) {
           await launchUrl(
